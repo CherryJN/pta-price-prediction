@@ -1,0 +1,59 @@
+data:
+  window_size: 30
+  target_col: "avg"
+  train_end: "2024-12-31"
+  val_end: "2025-12-31"
+
+model:
+  num_models: 20
+  hidden_size: 64
+  num_layers: 2
+  dropout: 0.2
+  feature_subset_size: 25
+  num_classes: 3
+  target_mode: "delta"
+  lambda_price: 0.0
+  lambda_return: 50.0
+  lambda_class: 0.01
+  lambda_derivative: 5.0
+  lambda_direction: 0.0
+  lambda_turning: 0.0
+  derivative_mode: "return"
+  direction_temperature: 0.002
+  direction_epsilon: 0.001
+
+training:
+  epochs: 50
+  batch_size: 32
+  lr: 0.001
+  weight_decay: 0.0001
+  early_stop_patience: 10
+  device: "cuda"
+  adaptive_derivative:
+    enabled: true
+    window: 20
+    low_volatility_threshold: 80.0
+    high_volatility_threshold: 200.0
+    low_weight: 5.0
+    base_weight: 5.0
+    high_weight: 5.0
+
+bollinger:
+  outer_sigma: 1.8
+  inner_sigma: 1.2
+  signal_interval: 3
+
+output:
+  model_path: "outputs/models/best_model.pt"
+  prediction_path: "outputs/predictions/"
+  chart_path: "outputs/predictions/double_bollinger_bands.png"
+
+backtest:
+  enabled: false
+  train_window: 252
+  test_window: 20
+  step_size: 20
+  validation_size: 60
+  training_overrides:
+    epochs: 10
+    early_stop_patience: 3

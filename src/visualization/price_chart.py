@@ -1,0 +1,389 @@
+"""
+双布林带可视化模块
+参考原项目 double_bollinger_bands.png 风格
+"""
+
+import os
+os.environ['KMP_DUPLICATE_LIB_OK'] = 'TRUE'
+
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+import pandas as pd
+import numpy as np
+from datetime import datetime
+from typing import Dict, List, Tuple
+
+plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei']
+plt.rcParams['axes.unicode_minus'] = False
+
+
+def generate_double_bollinger_chart(df: pd.DataFrame,
+                                     predictions: Dict,
+                                     signals: Dict,
+                                     output_path: str,
+                                     title: str = 'PTA期货价格预测 - 双布林带交易系统'):
+    """
+    生成双布林带交易信号图表（参考原项目风格）
+
+    Args:
+        df: 包含布林带数据的DataFrame
+        predictions: 预测结果 {'dates': [], 'prices': [], 'actuals': []}
+        signals: 交易信号 {'outer': [], 'inner': []}
+        output_path: 输出路径
+        title: 图表标题
+    """
+    # 准备数据
+    x_dates = [str(d)[:10] for d in df.index]
+    x_idx = list(range(len(df)))
+
+    # 创建图表（3行布局）
+    fig, axes = plt.subplots(3, 1, figsize=(20, 14))
+
+    # ===== 上图：双布林带价格通道 =====
+    ax1 = axes[0]
+
+    # 市场状态背景条
+    if 'market_states' in df.columns:
+        for i, state in enumerate(df['market_states'].values):
+            ax1.axvspan(i-0.5, i+0.5, ymin=0, ymax=0.04, alpha=0.6,
+                        color='red' if state == 'trend' else 'green')
+
+    # 外层布林带填充（浅灰色）
+    ax1.fill_between(x_idx, df['lower_1_8s'].values, df['upper_1_8s'].values,
+                     alpha=0.15, color='gray', label='外层布林带(1.8σ)')
+
+    # 内层布林带填充（浅蓝色）
+    ax1.fill_between(x_idx, df['lower_1_2s'].values, df['upper_1_2s'].values,
+                     alpha=0.25, color='lightblue', label='内层布林带(1.2σ)')
+
+    # 外层轨道线（粗线）
+    ax1.plot(x_idx, df['upper_1_8s'].values, 'g-', linewidth=2, label='外层上轨(1.8σ)')
+    ax1.plot(x_idx, df['lower_1_8s'].values, 'r-', linewidth=2, label='外层下轨(1.8σ)')
+
+    # 内层轨道线（细虚线）
+    ax1.plot(x_idx, df['upper_1_2s'].values, 'g--', linewidth=1, alpha=0.7, label='内层上轨(1.2σ)')
+    ax1.plot(x_idx, df['lower_1_2s'].values, 'r--', linewidth=1, alpha=0.7, label='内层下轨(1.2σ)')
+
+    # 中轨MA20（橙色粗线）
+    ax1.plot(x_idx, df['ma20'].values, color='orange', linewidth=2, label='中轨(MA20)')
+
+    # LSTM预测线（紫色虚线）
+    if predictions and 'dates' in predictions:
+        pred_dates = predictions['dates']
+        pred_prices = predictions['prices']
+
+        # 转换预测日期为索引
+        pred_x_idx = []
+        for d in pred_dates:
+            if d in df.index:
+                pred_x_idx.append(df.index.get_loc(d))
+
+        if pred_x_idx:
+            ax1.plot(pred_x_idx, pred_prices[:len(pred_x_idx)], 'm--', linewidth=2.5, label='LSTM预测')
+
+            # 明天预测点
+            if len(pred_prices) > len(pred_x_idx):
+                tomorrow_idx = len(df)
+                ax1.plot([pred_x_idx[-1], tomorrow_idx],
+                         [pred_prices[len(pred_x_idx)-1], pred_prices[-1]],
+                         'm--', linewidth=2.5, alpha=0.5)
+                ax1.scatter(tomorrow_idx, pred_prices[-1], color='magenta', s=150, marker='*',
+                           zorder=10, edgecolors='black', linewidths=1)
+
+    # 真实日均价（蓝色实线）
+    ax1.plot(x_idx, df['avg'].values, 'b-', linewidth=2.5, label='真实日均价')
+
+    # ===== 标注外层信号（大图标，必须操作）=====
+    if signals and 'outer' in signals:
+        for sig in signals['outer']:
+            idx = sig['idx']
+            price = sig['price']
+
+            if sig['type'] == 'BUY':
+                ax1.scatter(idx, price, color='green', s=300, marker='^',
+                           zorder=10, edgecolors='black', linewidths=1.5)
+                ax1.annotate(f"外层买入\n{str(sig['date'])[:10]}",
+                            xy=(idx, price), xytext=(idx+2, price+350),
+                            fontsize=8, weight='bold', color='darkgreen',
+                            ha='left', va='bottom',
+                            arrowprops=dict(arrowstyle='->', color='green', lw=1.5),
+                            bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.85))
+            else:
+                ax1.scatter(idx, price, color='red', s=300, marker='v',
+                           zorder=10, edgecolors='black', linewidths=1.5)
+                ax1.annotate(f"外层卖出\n{str(sig['date'])[:10]}",
+                            xy=(idx, price), xytext=(idx+2, price-350),
+                            fontsize=8, weight='bold', color='darkred',
+                            ha='left', va='top',
+                            arrowprops=dict(arrowstyle='->', color='red', lw=1.5),
+                            bbox=dict(boxstyle='round', facecolor='lightcoral', alpha=0.85))
+
+    # ===== 标注内层信号（小图标，可选操作）=====
+    if signals and 'inner' in signals:
+        for sig in signals['inner']:
+            idx = sig['idx']
+            price = sig['price']
+
+            if sig['type'] == 'BUY':
+                ax1.scatter(idx, price, color='limegreen', s=100, marker='o',
+                           zorder=8, edgecolors='green', linewidths=1, alpha=0.7)
+                ax1.annotate(f"内买",
+                            xy=(idx, price), xytext=(idx+0.3, price+150),
+                            fontsize=7, color='green',
+                            ha='left', va='bottom',
+                            bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.5))
+            else:
+                ax1.scatter(idx, price, color='tomato', s=100, marker='o',
+                           zorder=8, edgecolors='red', linewidths=1, alpha=0.7)
+                ax1.annotate(f"内卖",
+                            xy=(idx, price), xytext=(idx+0.3, price-150),
+                            fontsize=7, color='red',
+                            ha='left', va='top',
+                            bbox=dict(boxstyle='round', facecolor='lightcoral', alpha=0.5))
+
+    # 设置上图参数
+    ax1.set_xlim(-0.5, len(df)+1.5)
+    tick_positions = list(range(0, len(df), 7)) + [len(df)-1]
+    ax1.set_xticks(tick_positions)
+    tick_labels = [x_dates[i] for i in tick_positions]
+    ax1.set_xticklabels(tick_labels, rotation=45, ha='right')
+    ax1.set_ylabel('价格 (元/吨)', fontsize=12)
+    ax1.set_title(title, fontsize=14, weight='bold')
+    ax1.grid(True, alpha=0.3, axis='y')
+
+    # 图例框（左上角横向排列）
+    ax1.legend(loc='upper left', fontsize=8, bbox_to_anchor=(0, 1))
+
+    # 统计框
+    if signals:
+        outer_count = len(signals.get('outer', []))
+        inner_count = len(signals.get('inner', []))
+        stats = f"【统计】\n外层:{outer_count}个\n内层:{inner_count}个"
+        ax1.text(0.28, 0.97, stats, transform=ax1.transAxes, fontsize=8,
+                 va='top', ha='left', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.9))
+
+    # 信号图例框
+    legend_text = "【信号图例】\n▲/▼外层(1.8σ)必须\n●内层(1.2σ)可选\n★明天预测\n底部:红趋势|绿震荡"
+    ax1.text(0.52, 0.97, legend_text, transform=ax1.transAxes, fontsize=8,
+             va='top', ha='left', bbox=dict(boxstyle='round', facecolor='lightyellow', alpha=0.9))
+
+    # ===== 中图：BandWidth对比 + 市场状态 =====
+    ax2 = axes[1]
+
+    if 'market_states' in df.columns:
+        for i, state in enumerate(df['market_states'].values):
+            ax2.axvspan(i-0.5, i+0.5, alpha=0.4,
+                        color='red' if state == 'trend' else 'green')
+
+    ax2.plot(x_idx, df['bw_1_8s'].values, 'black', linewidth=2, label='外层BandWidth(1.8σ)')
+    ax2.plot(x_idx, df['bw_1_2s'].values, 'gray', linewidth=1.5, linestyle='--', label='内层BandWidth(1.2σ)')
+    ax2.axhline(y=6, color='purple', linestyle=':', alpha=0.5, label='Squeeze阈值')
+    ax2.set_ylabel('BandWidth (%)', fontsize=12)
+    ax2.set_title('双布林带宽度对比 + 市场状态 (红=趋势, 绿=震荡)', fontsize=12, weight='bold')
+    ax2.legend(loc='upper right')
+    ax2.grid(True, alpha=0.3)
+    ax2.set_xticks(x_idx[::7])
+    ax2.set_xticklabels(x_dates[::7], rotation=45, ha='right')
+
+    # ===== 下图：%B指标对比 =====
+    ax3 = axes[2]
+
+    # 外层%B超买超卖区域
+    ax3.fill_between(x_idx, df['pct_b_1_8s'].values, 1.0,
+                     where=df['pct_b_1_8s'].values > 1.0, alpha=0.3, color='red')
+    ax3.fill_between(x_idx, df['pct_b_1_8s'].values, 0.0,
+                     where=df['pct_b_1_8s'].values < 0.0, alpha=0.3, color='green')
+
+    ax3.plot(x_idx, df['pct_b_1_8s'].values, 'blue', linewidth=2, label='外层%B(1.8σ)')
+    ax3.plot(x_idx, df['pct_b_1_2s'].values, 'cyan', linewidth=1.5, linestyle='--', label='内层%B(1.2σ)')
+
+    # 参考线
+    ax3.axhline(y=1.0, color='red', linewidth=1.5, linestyle='-', label='外层上轨')
+    ax3.axhline(y=0.0, color='green', linewidth=1.5, linestyle='-', label='外层下轨')
+    ax3.axhline(y=0.5, color='orange', linewidth=1, linestyle='-', label='中轨')
+
+    ax3.set_ylabel('%B', fontsize=12)
+    ax3.set_xlabel('日期', fontsize=12)
+    ax3.set_title('双布林带%B指标对比', fontsize=12, weight='bold')
+    ax3.legend(loc='upper left', fontsize=8)
+    ax3.grid(True, alpha=0.3)
+    ax3.set_xticks(x_idx[::7])
+    ax3.set_xticklabels(x_dates[::7], rotation=45, ha='right')
+
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=200)
+    plt.close()
+
+    print(f'图表已保存: {output_path}')
+
+
+def generate_signals(df: pd.DataFrame,
+                     start_date: str = None,
+                     end_date: str = None) -> Tuple[Dict, pd.DataFrame]:
+    """
+    生成双布林带交易信号
+
+    Args:
+        df: 包含布林带数据的DataFrame
+        start_date: 开始日期
+        end_date: 结束日期
+
+    Returns:
+        ({'outer': 外层信号列表, 'inner': 内层信号列表}, 带market_states的df)
+    """
+    # 复制df避免修改原数据
+    df_signals = df.copy()
+
+    if start_date:
+        df_signals = df_signals.loc[start_date:]
+    if end_date:
+        df_signals = df_signals.loc[:end_date]
+
+    # 计算市场状态
+    market_states = []
+    for i in range(len(df_signals)):
+        if i >= 5:
+            bw_change_3d = df_signals['bw_change_3d'].iloc[i] if pd.notna(df_signals['bw_change_3d'].iloc[i]) else 0
+            change_5d = abs((df_signals['avg'].iloc[i] - df_signals['avg'].iloc[i-5]) / df_signals['avg'].iloc[i-5] * 100)
+            is_trend = (bw_change_3d > 30) or (change_5d > 8.0)
+            market_states.append('trend' if is_trend else 'oscillation')
+        else:
+            market_states.append('oscillation')
+
+    df_signals['market_states'] = market_states
+
+    # 外层信号（必须操作）
+    outer_signals = []
+
+    for i in range(1, len(df_signals)):
+        date = df_signals.index[i]
+        curr_price = df_signals['avg'].iloc[i]
+        prev_price = df_signals['avg'].iloc[i-1]
+
+        curr_upper = df_signals['upper_1_8s'].iloc[i]
+        curr_lower = df_signals['lower_1_8s'].iloc[i]
+        curr_mid = df_signals['ma20'].iloc[i]
+        prev_mid = df_signals['ma20'].iloc[i-1]
+        curr_pct_b = df_signals['pct_b_1_8s'].iloc[i]
+        prev_pct_b = df_signals['pct_b_1_8s'].iloc[i-1]
+        curr_bw = df_signals['bw_1_8s'].iloc[i]
+        prev_bw = df_signals['bw_1_8s'].iloc[i-1]
+        ma20_slope_3d = df_signals['ma20_slope_3d'].iloc[i] if pd.notna(df_signals['ma20_slope_3d'].iloc[i]) else 0
+
+        signal_type = None
+        signal_reason = None
+
+        # 规则1：上轨回落卖出
+        if prev_pct_b > 1.0 and curr_pct_b < 1.0:
+            signal_type = 'SELL'
+            signal_reason = f'外层上轨回落 (%B: {prev_pct_b:.2f}->{curr_pct_b:.2f})'
+
+        # 规则2：下轨反弹买入 + MA20向上
+        if prev_pct_b < 0.0 and curr_pct_b > 0.0:
+            if ma20_slope_3d > 0:
+                signal_type = 'BUY'
+                signal_reason = f'外层下轨反弹 (%B: {prev_pct_b:.2f}->{curr_pct_b:.2f})'
+
+        # 规则3：Squeeze突破买入
+        if i >= 20:
+            bw_min_20 = df_signals['bw_1_8s'].iloc[i-20:i].min()
+            if curr_bw > bw_min_20 * 1.2 and curr_price > curr_upper and curr_bw > prev_bw:
+                signal_type = 'BUY'
+                signal_reason = f'外层Squeeze突破 (BW: {bw_min_20:.1f}%->{curr_bw:.1f}%)'
+
+        # 规则4：跌破中轨卖出 + MA20向下
+        if curr_price < curr_mid and prev_price >= prev_mid and ma20_slope_3d < 0:
+            signal_type = 'SELL'
+            signal_reason = f'外层跌破中轨 (MA20向下)'
+
+        # 规则5：中轨附近机会
+        if 0 < curr_pct_b < 1:
+            if 0.3 < curr_pct_b < 0.5 and ma20_slope_3d > 0:
+                signal_type = 'BUY'
+                signal_reason = f'外层中轨下方买入 (%B: {curr_pct_b:.2f})'
+            elif 0.5 < curr_pct_b < 0.7 and ma20_slope_3d < 0:
+                signal_type = 'SELL'
+                signal_reason = f'外层中轨上方卖出 (%B: {curr_pct_b:.2f})'
+
+        # 信号过滤（间隔≥3天）
+        if signal_type:
+            recent_same = False
+            for sig in outer_signals:
+                if sig['type'] == signal_type and (i - sig['idx']) <= 3:
+                    recent_same = True
+                    break
+
+            if not recent_same:
+                market_type = '趋势市' if market_states[i] == 'trend' else '震荡市'
+                outer_signals.append({
+                    'date': date,
+                    'idx': i,
+                    'type': signal_type,
+                    'reason': signal_reason,
+                    'level': '外层',
+                    'market': market_type,
+                    'price': curr_price,
+                    'pct_b': curr_pct_b,
+                    'bandwidth': curr_bw
+                })
+
+    # 内层信号（可选操作）
+    inner_signals = []
+
+    for i in range(1, len(df_signals)):
+        date = df_signals.index[i]
+        curr_price = df_signals['avg'].iloc[i]
+
+        curr_pct_b_inner = df_signals['pct_b_1_2s'].iloc[i]
+        prev_pct_b_inner = df_signals['pct_b_1_2s'].iloc[i-1]
+        ma20_slope_3d = df_signals['ma20_slope_3d'].iloc[i] if pd.notna(df_signals['ma20_slope_3d'].iloc[i]) else 0
+        curr_pct_b_outer = df_signals['pct_b_1_8s'].iloc[i]
+
+        signal_type = None
+        signal_reason = None
+
+        # 内层下轨反弹
+        if prev_pct_b_inner < 0.0 and curr_pct_b_inner > 0.0:
+            signal_type = 'BUY'
+            signal_reason = f'内层下轨反弹 (%B: {prev_pct_b_inner:.2f}->{curr_pct_b_inner:.2f})'
+
+        # 内层上轨回落
+        elif prev_pct_b_inner > 1.0 and curr_pct_b_inner < 1.0:
+            signal_type = 'SELL'
+            signal_reason = f'内层上轨回落 (%B: {prev_pct_b_inner:.2f}->{curr_pct_b_inner:.2f})'
+
+        # 外层区间内的中轨附近机会
+        elif 0 < curr_pct_b_outer < 1:
+            if 0.3 < curr_pct_b_inner < 0.5 and ma20_slope_3d > 0:
+                signal_type = 'BUY'
+                signal_reason = f'内层中轨下方买入 (%B: {curr_pct_b_inner:.2f})'
+            elif 0.5 < curr_pct_b_inner < 0.7 and ma20_slope_3d < 0:
+                signal_type = 'SELL'
+                signal_reason = f'内层中轨上方卖出 (%B: {curr_pct_b_inner:.2f})'
+
+        if signal_type:
+            market_type = '趋势市' if market_states[i] == 'trend' else '震荡市'
+            inner_signals.append({
+                'date': date,
+                'idx': i,
+                'type': signal_type,
+                'reason': signal_reason,
+                'level': '内层',
+                'market': market_type,
+                'price': curr_price,
+                'pct_b': curr_pct_b_inner,
+                'pct_b_outer': curr_pct_b_outer
+            })
+
+    return {
+        'outer': outer_signals,
+        'inner': inner_signals,
+        'market_states': market_states
+    }, df_signals
+
+
+if __name__ == '__main__':
+    print('可视化模块')

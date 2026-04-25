@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python main.py)",
+      "Bash(python -c \"import os; os.environ['KMP_DUPLICATE_LIB_OK']='TRUE'; from src.models.lstm_forest import create_lstm_forest; config={'input_dim': 10, 'num_models': 5, 'derivative_order': 2, 'derivative_accel_weight': 0.3, 'derivative_sign_weight': 0.2}; model = create_lstm_forest\\(config\\); print\\('Model created with derivative_order:', model.loss_fn.derivative_order\\)\")",
+      "Bash(set KMP_DUPLICATE_LIB_OK=TRUE)",
+      "Bash(pytest tests/ -q --tb=short)",
+      "Bash(pytest tests/test_multi_task_loss.py -q --tb=short)",
+      "Bash(python -c \"import os; os.environ['KMP_DUPLICATE_LIB_OK']='TRUE'; import sys; sys.stdout.reconfigure\\(encoding='utf-8'\\); from src.models.multi_task_head import MultiTaskLoss; import torch; loss_fn = MultiTaskLoss\\(lambda_derivative=1.0, derivative_order=1, derivative_sign_weight=0.0\\); pred = torch.randn\\(5, 1\\); target = torch.randn\\(5\\); loss, d = loss_fn\\(pred, target, torch.randn\\(5\\), torch.randn\\(5, 3\\), torch.randint\\(0, 3, \\(5,\\)\\)\\); print\\('Test passed, derivative loss:', d['derivative']\\)\")",
+      "Bash(python src/preprocessing/feature_engineering.py)",
+      "Bash(python -c ' *)"
+    ]
+  }
+}
