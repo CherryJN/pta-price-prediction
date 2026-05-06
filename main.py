@@ -101,7 +101,7 @@ def main():
     model_path = os.path.join(project_root, config['output']['model_path'])
     trainer.save_model(model_path)
 
-    # 预测测试集
+    # 预测测试集 + 预测未来一天
     print('\n[预测测试集]')
     model.eval()
     predictions = []
@@ -115,11 +115,6 @@ def main():
             # 模型预测
             return_pred, price_pred, direction_probs, _ = model(batch_x, batch_current, return_loss=False)
 
-            # 调试信息
-            print(f'  return_pred shape: {return_pred.shape}, values: {return_pred[:3]}')
-            print(f'  price_pred shape: {price_pred.shape}, values: {price_pred[:3]}')
-            print(f'  batch_current shape: {batch_current.shape}, values: {batch_current[:3]}')
-
             predictions.extend(price_pred.cpu().numpy().flatten())
             actual_prices_list.extend(batch_target.numpy().flatten())
 
@@ -130,7 +125,78 @@ def main():
         'actual_price': actual_prices_list[:len(predictions)]
     })
 
-    # 计算误差
+    # ========== 预测未来一天（超出已有数据的下一个交易日）==========
+    print('\n[预测未来一天]')
+    # 获取训练时的标准化参数
+    train_end_date = pd.to_datetime(config['data']['train_end'])
+    train_df = df[:train_end_date]
+    train_prices = train_df[config['data']['target_col']].values
+    price_mean = train_prices.mean()
+    price_std = train_prices.std()
+
+    # 价格类列
+    price_cols = [c for c in feature_cols if any(token in c.lower() for token in ['avg', 'open', 'high', 'low', 'close', 'settle'])]
+
+    # 其他列的标准化参数
+    col_stats = {}
+    for col in feature_cols:
+        col_data = train_df[col].values.astype(np.float32)
+        col_stats[col] = {'mean': col_data.mean(), 'std': col_data.std() if col_data.std() > 0 else 1.0}
+
+    # 取最后30天数据作为输入窗口
+    window_size = config['data']['window_size']
+    window_data = df.iloc[-window_size:][feature_cols].values.astype(np.float32)
+    current_price = df.iloc[-1][config['data']['target_col']]
+
+    # 标准化
+    normalized_window = np.zeros_like(window_data)
+    for idx, col in enumerate(feature_cols):
+        if col in price_cols:
+            normalized_window[:, idx] = (window_data[:, idx] - price_mean) / price_std
+        else:
+            normalized_window[:, idx] = (window_data[:, idx] - col_stats[col]['mean']) / col_stats[col]['std']
+
+    # 预测下一个交易日
+    x_future = torch.FloatTensor(normalized_window).unsqueeze(0).to(config['training']['device'])
+    current_tensor = torch.FloatTensor([current_price]).to(config['training']['device'])
+
+    with torch.no_grad():
+        return_pred, price_pred, direction_probs, _ = model(x_future, current_tensor, return_loss=False)
+
+    future_price = price_pred.cpu().numpy()[0]
+    future_probs = direction_probs.cpu().numpy()[0]
+    future_dir = {0: '下跌', 1: '持平', 2: '上涨'}[np.argmax(future_probs)]
+
+    # 计算下一个交易日日期（跳过周末和已知节假日）
+    last_date = df.index[-1]
+    next_date = last_date + pd.Timedelta(days=1)
+
+    # 2026年五一假期: 5月1-5日非交易日，下一个交易日是5月6日
+    if last_date.month == 4 and last_date.day == 30:
+        next_date = pd.Timestamp('2026-05-06')
+    else:
+        # 一般情况：跳过周末
+        while next_date.weekday() >= 5:  # 周六=5, 周日=6
+            next_date += pd.Timedelta(days=1)
+
+    # 添加未来一天预测到结果
+    future_row = pd.DataFrame({
+        'date': [next_date],
+        'predicted_price': [future_price],
+        'actual_price': [np.nan],  # 未来一天没有实际价格
+        'error': [np.nan],
+        'error_pct': [np.nan],
+        'pred_dir': [future_dir],
+        'actual_dir': [np.nan]
+    })
+    pred_df = pd.concat([pred_df, future_row], ignore_index=True)
+
+    print(f'  未来预测日期: {next_date.strftime("%Y-%m-%d")}')
+    print(f'  预测日均价: {future_price:.0f} 元/吨')
+    print(f'  预测方向: {future_dir} (置信度: {future_probs[np.argmax(future_probs)]*100:.1f}%)')
+    print(f'  相对前一日变化: {future_price - current_price:.0f} 元/吨')
+
+    # 计算误差（只对有实际价格的日期）
     pred_df['error'] = pred_df['predicted_price'] - pred_df['actual_price']
     pred_df['error_pct'] = np.abs(pred_df['error'] / pred_df['actual_price']) * 100  # 误差百分比
 
@@ -139,7 +205,7 @@ def main():
         lambda x: '上涨' if x > 0 else '下跌' if x < 0 else '持平'
     )
     pred_df['actual_dir'] = pred_df['actual_price'].diff().apply(
-        lambda x: '上涨' if x > 0 else '下跌' if x < 0 else '持平'
+        lambda x: '上涨' if x > 0 else '下跌' if x < 0 else '持平' if pd.notna(x) else '未知'
     )
 
     # 保存预测结果
@@ -147,12 +213,15 @@ def main():
     pred_df.to_csv(pred_path, index=False)
     print(f'预测结果已保存: {pred_path}')
 
-    # 生成双布林带图表
+    # ========== 评估指标（只对有实际价格的日期计算）==========
+    pred_df_with_actual = pred_df[pred_df['actual_price'].notna()].copy()
+
+    # 生成双布林带图表（包含未来一天预测）
     print('\n[生成双布林带交易信号图]')
 
-    # 测试区间日期
+    # 测试区间日期（包含未来一天的预测）
     test_start = pred_df['date'].iloc[0]
-    test_end = pred_df['date'].iloc[-1]
+    test_end = pred_df['date'].iloc[-1]  # 包含未来一天
 
     # 计算测试区间信号（返回带market_states的df）
     signals, df_with_states = generate_signals(df, start_date=str(test_start)[:10])
@@ -164,30 +233,31 @@ def main():
     }
 
     chart_path = os.path.join(project_root, config['output']['chart_path'])
-    # 使用带market_states的df切片
-    df_chart = df_with_states.loc[test_start:test_end]
+    # 图表数据范围：到数据最后一天（不含未来预测的空白区域）
+    data_end = df.index[-1]
+    df_chart = df_with_states.loc[test_start:data_end]
     generate_double_bollinger_chart(
         df=df_chart,
         predictions=predictions_dict,
         signals=signals,
-        output_path=chart_path
+        output_path=chart_path,
+        future_date=test_end  # 传入未来预测日期
     )
 
-    # 打印评估结果
+    # 打印评估结果（只用有实际价格的数据）
     print('\n' + '='*70)
     print('【评估结果】')
     print('='*70)
 
-    mae = np.abs(pred_df['error']).mean()
-    rmse = np.sqrt((pred_df['error']**2).mean())
-    mape = np.abs(pred_df['error'] / pred_df['actual_price']).mean() * 100
-    max_mape = pred_df['error_pct'].max()
-    min_mape = pred_df['error_pct'].min()
-    # 平均价格
-    avg_price = pred_df['actual_price'].mean()
+    mae = np.abs(pred_df_with_actual['error']).mean()
+    rmse = np.sqrt((pred_df_with_actual['error']**2).mean())
+    mape = np.abs(pred_df_with_actual['error'] / pred_df_with_actual['actual_price']).mean() * 100
+    max_mape = pred_df_with_actual['error_pct'].max()
+    min_mape = pred_df_with_actual['error_pct'].min()
+    avg_price = pred_df_with_actual['actual_price'].mean()
     lag_metrics = evaluate_lag_metrics(
-        pred_df['predicted_price'].values,
-        pred_df['actual_price'].values
+        pred_df_with_actual['predicted_price'].values,
+        pred_df_with_actual['actual_price'].values
     )
     direction_acc = lag_metrics['direction_accuracy']
 

@@ -24,6 +24,7 @@ def generate_double_bollinger_chart(df: pd.DataFrame,
                                      predictions: Dict,
                                      signals: Dict,
                                      output_path: str,
+                                     future_date: str = None,
                                      title: str = 'PTA期货价格预测 - 双布林带交易系统'):
     """
     生成双布林带交易信号图表（参考原项目风格）
@@ -33,6 +34,7 @@ def generate_double_bollinger_chart(df: pd.DataFrame,
         predictions: 预测结果 {'dates': [], 'prices': [], 'actuals': []}
         signals: 交易信号 {'outer': [], 'inner': []}
         output_path: 输出路径
+        future_date: 未来预测日期（用于图表标注）
         title: 图表标题
     """
     # 准备数据
@@ -74,24 +76,50 @@ def generate_double_bollinger_chart(df: pd.DataFrame,
     if predictions and 'dates' in predictions:
         pred_dates = predictions['dates']
         pred_prices = predictions['prices']
+        pred_actuals = predictions.get('actuals', [])
 
-        # 转换预测日期为索引
+        # 转换预测日期为索引（只处理有实际数据的日期）
         pred_x_idx = []
-        for d in pred_dates:
-            if d in df.index:
-                pred_x_idx.append(df.index.get_loc(d))
+        pred_prices_in_data = []
+        for i, d in enumerate(pred_dates):
+            d_str = str(d)[:10] if hasattr(d, '__str__') else d
+            if d_str in [str(idx)[:10] for idx in df.index]:
+                # 找到在df中的索引
+                for idx_pos, idx_date in enumerate(df.index):
+                    if str(idx_date)[:10] == d_str:
+                        pred_x_idx.append(idx_pos)
+                        pred_prices_in_data.append(pred_prices[i])
+                        break
 
+        # 绘制已有数据的预测线
         if pred_x_idx:
-            ax1.plot(pred_x_idx, pred_prices[:len(pred_x_idx)], 'm--', linewidth=2.5, label='LSTM预测')
+            ax1.plot(pred_x_idx, pred_prices_in_data, 'm--', linewidth=2.5, label='LSTM预测')
 
-            # 明天预测点
-            if len(pred_prices) > len(pred_x_idx):
-                tomorrow_idx = len(df)
-                ax1.plot([pred_x_idx[-1], tomorrow_idx],
-                         [pred_prices[len(pred_x_idx)-1], pred_prices[-1]],
-                         'm--', linewidth=2.5, alpha=0.5)
-                ax1.scatter(tomorrow_idx, pred_prices[-1], color='magenta', s=150, marker='*',
-                           zorder=10, edgecolors='black', linewidths=1)
+        # 绘制未来一天预测（超出数据范围）
+        if len(pred_prices) > len(pred_x_idx):
+            # 未来预测点
+            future_idx = len(df)  # 在图表末尾
+            future_price = pred_prices[-1]
+
+            # 连接线和预测点
+            if pred_x_idx:
+                ax1.plot([pred_x_idx[-1], future_idx],
+                         [pred_prices_in_data[-1], future_price],
+                         'm--', linewidth=2.5, alpha=0.6)
+
+            # 未来预测点（大星形）
+            ax1.scatter(future_idx, future_price, color='magenta', s=200, marker='*',
+                       zorder=10, edgecolors='black', linewidths=1.5)
+
+            # 未来预测标签
+            future_label = f'明日预测\n{future_price:.0f}'
+            if future_date:
+                future_label = f'{str(future_date)[:10]}预测\n{future_price:.0f}'
+            ax1.annotate(future_label,
+                        xy=(future_idx, future_price), xytext=(future_idx-2, future_price+200),
+                        fontsize=9, weight='bold', color='purple',
+                        ha='right', va='bottom',
+                        bbox=dict(boxstyle='round', facecolor='lavender', alpha=0.9))
 
     # 真实日均价（蓝色实线）
     ax1.plot(x_idx, df['avg'].values, 'b-', linewidth=2.5, label='真实日均价')
