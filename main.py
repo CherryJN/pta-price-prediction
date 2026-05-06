@@ -54,8 +54,9 @@ def main():
     print(f'\n数据加载: {len(df)}条, {len(df.columns)}列')
     print(f'日期范围: {df.index.min()} ~ {df.index.max()}')
 
-    # 选择特征列
-    feature_cols = [c for c in df.columns if c not in ['date', 'symbol', 'market_states']]
+    # 选择特征列（排除日期、符号、市场状态和数据来源标记列）
+    exclude_cols = ['date', 'symbol', 'market_states', 'spot_source']
+    feature_cols = [c for c in df.columns if c not in exclude_cols]
     input_dim = len(feature_cols)
 
     # 更新配置

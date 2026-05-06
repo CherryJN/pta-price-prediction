@@ -175,12 +175,33 @@ if 'PF_avg' in df.columns:
     df['pta_pf_ratio'] = price / df['PF_avg']
     print('  PTA/PF比值计算完成')
 
-# 7. 时间特征
+# 7. 时间特征 + 交易日间隔特征
 print('\n[添加时间特征]')
 df['weekday'] = df.index.weekday
 df['month'] = df.index.month
 df['quarter'] = df.index.quarter
 print('  时间特征添加完成')
+
+# 交易日间隔特征（识别周末/节假日后的第一天）
+print('\n[添加交易日间隔特征]')
+# 计算距离上一个交易日的天数
+dates = df.index.to_series()
+days_diff = dates.diff().dt.days
+df['days_since_last_trade'] = days_diff.fillna(1).astype(int)
+
+# 是否是周一（周末后第一个交易日）
+df['is_monday'] = (df['weekday'] == 0).astype(int)
+
+# 是否是长假后第一个交易日（距离上次交易>=3天，如春节后）
+df['is_after_holiday'] = (df['days_since_last_trade'] >= 3).astype(int)
+
+# 周内位置（周一=0, 周五=4，用于识别周初vs周末效应）
+df['week_position'] = df['weekday'] / 4  # 归一化到0-1
+
+print(f'  交易日间隔特征添加完成')
+print(f'    周一日数: {df["is_monday"].sum()} ({df["is_monday"].mean()*100:.1f}%)')
+print(f'    长假后日数: {df["is_after_holiday"].sum()} ({df["is_after_holiday"].mean()*100:.1f}%)')
+print(f'    平均间隔: {df["days_since_last_trade"].mean():.2f}天')
 
 # 8. 处理缺失值和无穷值
 print('\n[缺失值和无穷值处理]')

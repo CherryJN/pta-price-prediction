@@ -1,6 +1,9 @@
 """
 整合CCF历史数据与化纤邦数据到主数据集
-现货/基差特征在缺失期填0（2020-2024）
+现货价格数据来源：
+- CCF: 2011-2020 (用户本地Excel)
+- 化纤邦: 2024-2026 (API)
+- 缺失时段(2020-2024): 用期货结算价近似，标记数据来源
 """
 
 import os
@@ -111,21 +114,38 @@ if 'meg_spot' in ccf_data:
 main_df['basis'] = main_df['spot_price'] - main_df['settle']
 print(f'  基差计算完成')
 
-# ==================== 5. 填充缺失值为0 ====================
-print('\n[5] 处理缺失值（现货/基差缺失期填0）...')
+# ==================== 5. 处理缺失时段 ====================
+print('\n[5] 处理缺失时段（2020-2024）...')
 
-# 现货价格缺失统计
-spot_missing = main_df['spot_price'].isna().sum()
-print(f'  现货价格缺失: {spot_missing}条 ({spot_missing/len(main_df)*100:.1f}%)')
+# 统计各时段数据来源
+spot_source = pd.Series('missing', index=main_df.index)
 
-# 缺失日期范围
-if spot_missing > 0:
-    missing_dates = main_df[main_df['spot_price'].isna()].index
-    print(f'  缺失日期范围: {missing_dates.min()} ~ {missing_dates.max()}')
+# 标记CCF数据（2011-2020）
+if 'spot_price' in ccf_data:
+    ccf_dates = ccf_data['spot_price'].index
+    common_ccf = main_df.index.intersection(ccf_dates)
+    spot_source.loc[common_ccf] = 'CCF'
+    print(f'  CCF时段: {len(common_ccf)}条 ({common_ccf.min()} ~ {common_ccf.max()})')
 
-# 填充策略：现货和基差缺失时填0（模型会识别无效数据）
-main_df['spot_price'] = main_df['spot_price'].fillna(0)
-main_df['basis'] = main_df['basis'].fillna(0)
+# 标记化纤邦数据（2024-2026）
+if 'PTA现货_HXB' in hxb_data:
+    hxb_dates = hxb_data['PTA现货_HXB'].index
+    common_hxb = main_df.index.intersection(hxb_dates)
+    spot_source.loc[common_hxb] = 'HXB'
+    print(f'  化纤邦时段: {len(common_hxb)}条 ({common_hxb.min()} ~ {common_hxb.max()})')
+
+# 统计缺失
+missing_count = (spot_source == 'missing').sum()
+missing_dates = main_df.index[spot_source == 'missing']
+print(f'  缺失时段: {missing_count}条 ({missing_dates.min()} ~ {missing_dates.max()})')
+
+# 添加数据来源标记列
+main_df['spot_source'] = spot_source
+
+# 对于缺失时段，用期货结算价作为近似现货价格
+missing_mask = main_df['spot_price'].isna()
+main_df.loc[missing_mask, 'spot_price'] = main_df.loc[missing_mask, 'settle']
+print(f'  缺失时段已用期货结算价填充')
 
 # ==================== 6. 添加加工费特征 ====================
 print('\n[6] 添加PTA加工费特征...')
@@ -151,12 +171,27 @@ print(f'  已保存: {output_path}')
 print(f'  总列数: {len(main_df.columns)}')
 
 # ==================== 8. 数据覆盖统计 ====================
-print('\n[9] 数据覆盖统计...')
+print('\n[8] 数据覆盖统计...')
 
-new_features = ['spot_price', 'basis', 'pta_margin', 'meg_spot']
+new_features = ['spot_price', 'basis', 'pta_margin', 'meg_spot', 'spot_source']
 for feat in new_features:
-    valid = (main_df[feat] != 0).sum()
-    print(f'  {feat}: {valid}条有效 ({valid/len(main_df)*100:.1f}%)')
+    if feat in main_df.columns:
+        if feat == 'spot_source':
+            for source in main_df[feat].unique():
+                count = (main_df[feat] == source).sum()
+                print(f'  {feat} ({source}): {count}条 ({count/len(main_df)*100:.1f}%)')
+        else:
+            valid = (main_df[feat] != 0).sum() if feat != 'spot_price' else main_df[feat].notna().sum()
+            print(f'  {feat}: {valid}条有效 ({valid/len(main_df)*100:.1f}%)')
+
+# 现货价格覆盖情况
+print('\n现货价格时间覆盖:')
+if 'spot_source' in main_df.columns:
+    for source in ['CCF', 'HXB', 'missing']:
+        if source in main_df['spot_source'].values:
+            dates = main_df.index[main_df['spot_source'] == source]
+            if len(dates) > 0:
+                print(f'  {source}: {dates.min()} ~ {dates.max()} ({len(dates)}条)')
 
 print('\n整合完成!')
 print('='*60)

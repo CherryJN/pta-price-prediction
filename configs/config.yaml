@@ -12,11 +12,11 @@ model:
   feature_subset_size: 25
   num_classes: 3
   target_mode: "delta"
-  lambda_price: 0.0
-  lambda_return: 50.0
-  lambda_class: 0.01
-  lambda_derivative: 5.0
-  lambda_direction: 0.0
+  lambda_price: 0.5
+  lambda_return: 30.0
+  lambda_class: 0.3
+  lambda_derivative: 8.0
+  lambda_direction: 0.05
   lambda_turning: 0.0
   derivative_mode: "return"
   direction_temperature: 0.002
