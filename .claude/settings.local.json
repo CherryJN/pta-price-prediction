@@ -13,7 +13,11 @@
       "Bash(python src/data_collection/fetch_related.py)",
       "Bash(python src/data_collection/fetch_macro.py)",
       "Bash(python src/data_collection/merge_data.py)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "WebSearch",
+      "WebFetch(domain:www.100ppi.com)",
+      "Bash(python src/data_collection/integrate_spot_data.py)"
     ]
   }
 }
