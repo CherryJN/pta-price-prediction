@@ -10,6 +10,8 @@ sys.stdout.reconfigure(encoding='utf-8')
 import pandas as pd
 import numpy as np
 
+from src.indicators.jmf_bands import calculate_jmf_bands
+
 project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 processed_dir = os.path.join(project_root, 'data', 'processed')
 
@@ -43,6 +45,9 @@ for sigma in [1.2, 1.8]:
     df[f'bw_{sigma_name}s'] = (df[f'upper_{sigma_name}s'] - df[f'lower_{sigma_name}s']) / df['ma20'] * 100
 
 print('  双布林带(1.2σ/1.8σ)计算完成')
+
+df = calculate_jmf_bands(df)
+print('  JMF ATR拖尾上下轨计算完成')
 
 # RSI
 def calc_rsi(series, window=14):

@@ -23,7 +23,13 @@ from src.models.lstm_forest import create_lstm_forest
 from src.training.trainer import Trainer, prepare_data
 from src.training.lag_metrics import evaluate_lag_metrics
 from src.training.backtest import build_lstm_forest_predictor, run_walk_forward_backtest
-from src.visualization.price_chart import generate_double_bollinger_chart, generate_signals
+from src.indicators.jmf_bands import calculate_jmf_bands, generate_jmf_signals
+from src.visualization.price_chart import (
+    generate_double_bollinger_chart,
+    generate_jmf_trailing_chart,
+    generate_signals,
+    prepare_chart_signals,
+)
 
 
 def main():
@@ -51,11 +57,12 @@ def main():
         return
 
     df = pd.read_csv(data_path, parse_dates=['date'], index_col='date')
+    df = calculate_jmf_bands(df)
     print(f'\n数据加载: {len(df)}条, {len(df.columns)}列')
     print(f'日期范围: {df.index.min()} ~ {df.index.max()}')
 
     # 选择特征列（排除日期、符号、市场状态和数据来源标记列）
-    exclude_cols = ['date', 'symbol', 'market_states', 'spot_source']
+    exclude_cols = ['date', 'symbol', 'market_states', 'spot_source', 'jmf_position', 'jmf_signal']
     feature_cols = [c for c in df.columns if c not in exclude_cols]
     input_dim = len(feature_cols)
 
@@ -224,7 +231,19 @@ def main():
     test_end = pred_df['date'].iloc[-1]  # 包含未来一天
 
     # 计算测试区间信号（返回带market_states的df）
-    signals, df_with_states = generate_signals(df, start_date=str(test_start)[:10])
+    bollinger_signals, df_with_states = generate_signals(df, start_date=str(test_start)[:10])
+    jmf_signal_df = generate_jmf_signals(df_with_states)
+    jmf_signal_path = os.path.join(project_root, config['output']['prediction_path'], 'jmf_signals.csv')
+    jmf_signal_df.to_csv(jmf_signal_path, index=False)
+    bollinger_chart_signals = prepare_chart_signals(bollinger_signals, pd.DataFrame(), include_bollinger=True)
+    jmf_chart_signals = prepare_chart_signals(bollinger_signals, jmf_signal_df, include_bollinger=False)
+    print(f'JMF淇″彿宸蹭繚瀛? {jmf_signal_path}')
+    if not jmf_signal_df.empty:
+        latest_jmf = jmf_signal_df.iloc[-1]
+        print(
+            f"  鏈€鏂癑MF淇″彿: {latest_jmf['date'].strftime('%Y-%m-%d')} "
+            f"{latest_jmf['type']} @ {latest_jmf['band_price']:.3f}"
+        )
 
     predictions_dict = {
         'dates': pred_df['date'].tolist(),
@@ -233,15 +252,27 @@ def main():
     }
 
     chart_path = os.path.join(project_root, config['output']['chart_path'])
+    jmf_chart_path = os.path.join(project_root, config['output'].get(
+        'jmf_chart_path',
+        'outputs/predictions/jmf_trailing_bands.png'
+    ))
     # 图表数据范围：到数据最后一天（不含未来预测的空白区域）
     data_end = df.index[-1]
     df_chart = df_with_states.loc[test_start:data_end]
     generate_double_bollinger_chart(
         df=df_chart,
         predictions=predictions_dict,
-        signals=signals,
+        signals=bollinger_chart_signals,
         output_path=chart_path,
-        future_date=test_end  # 传入未来预测日期
+        future_date=test_end,  # 传入未来预测日期
+        show_jmf=False,
+    )
+    generate_jmf_trailing_chart(
+        df=df_chart,
+        predictions=predictions_dict,
+        signals=jmf_chart_signals,
+        output_path=jmf_chart_path,
+        future_date=test_end,
     )
 
     # 打印评估结果（只用有实际价格的数据）

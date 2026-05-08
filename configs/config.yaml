@@ -47,6 +47,7 @@ output:
   model_path: "outputs/models/best_model.pt"
   prediction_path: "outputs/predictions/"
   chart_path: "outputs/predictions/double_bollinger_bands.png"
+  jmf_chart_path: "outputs/predictions/jmf_trailing_bands.png"
 
 backtest:
   enabled: false
