@@ -1,6 +1,6 @@
 import torch
 
-from src.models.lstm_forest import LSTMForest
+from src.models.lstm_forest import LSTMForest, create_lstm_forest
 from src.models.lstm_unit import LSTMUnit
 
 
@@ -16,6 +16,23 @@ def test_lstm_unit_uses_supplied_rf_feature_indices_instead_of_random_subset():
 
     assert unit.feature_subset_size == 3
     assert unit.get_feature_indices().tolist() == [1, 3, 4]
+
+
+def test_create_lstm_forest_can_build_unidirectional_lstm_units():
+    model = create_lstm_forest(
+        {
+            "input_dim": 3,
+            "num_models": 2,
+            "hidden_size": 8,
+            "num_layers": 1,
+            "dropout": 0.0,
+            "feature_subset_size": 3,
+            "bidirectional": False,
+            "device": "cpu",
+        }
+    )
+
+    assert all(not unit.bidirectional for unit in model.lstm_units)
 
 
 def test_lstm_forest_reconstructs_final_price_additively_in_delta_mode():

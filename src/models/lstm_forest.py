@@ -46,6 +46,7 @@ class LSTMForest(nn.Module):
                  target_mode: str = 'return',
                  direction_temperature: float = 0.002,
                  direction_epsilon: float = 0.001,
+                 bidirectional: bool = True,
                  feature_indices: Optional[List[int]] = None,
                  device: str = 'cpu'):
         """
@@ -78,6 +79,7 @@ class LSTMForest(nn.Module):
                 dropout=dropout,
                 feature_subset_size=feature_subset_size,
                 feature_indices=self.rf_feature_indices,
+                bidirectional=bidirectional,
             ) for _ in range(num_models)
         ])
 
@@ -331,6 +333,7 @@ def create_lstm_forest(config: Dict) -> LSTMForest:
         target_mode=config.get('target_mode', 'return'),
         direction_temperature=config.get('direction_temperature', 0.002),
         direction_epsilon=config.get('direction_epsilon', 0.001),
+        bidirectional=config.get('bidirectional', True),
         feature_indices=config.get('feature_indices'),
         device=config.get('device', 'cpu')
     )

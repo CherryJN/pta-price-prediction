@@ -8,6 +8,7 @@ model:
   num_models: 20
   hidden_size: 64
   num_layers: 2
+  bidirectional: false
   dropout: 0.2
   feature_subset_size: 30
   num_classes: 3
