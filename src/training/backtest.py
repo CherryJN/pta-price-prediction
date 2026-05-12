@@ -11,6 +11,7 @@ from src.training.lag_metrics import evaluate_lag_metrics
 from src.training.residual_svr import ScaledLinearSVR, optimize_linear_svr_with_pso
 from src.training.trainer import Trainer, prepare_data
 from src.models.lstm_forest import create_lstm_forest
+from src.preprocessing.rf_feature_selection import build_next_day_target, select_rf_features
 
 
 PredictorFn = Callable[[pd.DataFrame, pd.DataFrame, str], pd.Series]
@@ -84,18 +85,42 @@ def build_lstm_forest_predictor(
         combined_df = pd.concat([train_df, test_df]).copy()
         train_end_date = train_df.index[-validation_size - 1]
         val_end_date = train_df.index[-1]
+        window_feature_cols = list(feature_cols)
+        rf_config = model_config.get("rf_feature_selection", {})
+        if rf_config.get("enabled", False):
+            rf_target = build_next_day_target(
+                train_df[target_col],
+                target_type=rf_config.get("target_type", "return"),
+                direction_epsilon=model_config.get("direction_epsilon", 0.001),
+            )
+            rf_result = select_rf_features(
+                df=train_df,
+                feature_cols=feature_cols,
+                target=rf_target,
+                max_features=rf_config.get("max_features", model_config.get("feature_subset_size", 30)),
+                min_features=rf_config.get("min_features", 20),
+                n_estimators=rf_config.get("n_estimators", 200),
+                random_state=rf_config.get("random_state", 42),
+                max_depth=rf_config.get("max_depth"),
+                cv_splits=rf_config.get("cv_splits", 3),
+                target_type=rf_config.get("target_type", "return"),
+            )
+            window_feature_cols = rf_result.selected_features
 
         train_loader, val_loader, test_loader, scaler_info = prepare_data_fn(
             df=combined_df,
             window_size=data_config["window_size"],
-            feature_cols=feature_cols,
+            feature_cols=window_feature_cols,
             target_col=target_col,
             train_end=str(pd.Timestamp(train_end_date).date()),
             val_end=str(pd.Timestamp(val_end_date).date()),
         )
 
         window_model_config = copy.deepcopy(model_config)
-        window_model_config["input_dim"] = len(feature_cols)
+        window_model_config["input_dim"] = len(window_feature_cols)
+        if rf_config.get("enabled", False):
+            window_model_config["feature_indices"] = list(range(len(window_feature_cols)))
+            window_model_config["feature_subset_size"] = len(window_feature_cols)
 
         window_training_config = copy.deepcopy(training_config)
         window_training_config["price_mean"] = scaler_info["price_mean"]

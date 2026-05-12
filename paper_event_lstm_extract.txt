@@ -1,0 +1,1211 @@
+
+
+--- PAGE 1 ---
+2025 ， 61 （ 22 ）
+⦾ 工程与应用 ⦾
+随着股票市场的快速发展以及金融科技的不断进
+步 ， 股价走势预测已成为金融证券领域的重要研究方
+向 。 越来越多的研究者和研究机构聚焦于此 ， 积极探索
+各种预测模型与方法 。 传统的股价预测方法主要依赖
+于时间序列分析和统计模型 ， 如 ARIMA （ autoregressive
+integrated moving average ） 和 GARCH （ generalized au to -
+r egressive conditional heteroskedastic ）
+[ 1 ]
+。 股 价 序 列 具
+有非线性 、 高噪声等特点 ， 不符合传统方法应用假设 ， 导
+基于事件 LSTM 模型的股价走势预测
+吴 勰
+1 ， 2
+， 赵冠英
+2
+， 刘宏志
+1 +
+， 倪子恒
+1
+， 孙天琦
+1
+1 . 北京大学 软件与微电子学院 ， 北京 100871
+2 . 北京大学 保卫部 ， 北京 100871
++ 通信作者 E-mail ： liuhz@pku.edu.cn
+摘 要 ： 股票价格走势预测是证券投资领域的关键问题 。 股价时间序列通常具有非线性 、 剧烈波动和高噪声等特
+征 ， 传统预测模型难以有效建模 。 设计了一种事件 LSTM 模型 ， 通过改造长短期记忆网络 （ long short-term memory ，
+LSTM ） 的细胞结构 ， 将非周期性事件信息和周期性股价信息进行有效融合建模 。 具体而言 ， 一是在 LSTM 细胞结构
+中引入专门的事件控制门 ， 用于处理非周期性事件信息 ， 使模型能够捕捉公司公告等非周期性事件对股价走势的影
+响 。 二是在此基础上 ， 利用注意力机制突出历史关键信息的贡献 ， 以缓解噪声数据的干扰 ， 提升股价走势预测的准
+确性 。 实验结果表明 ， 提出的模型在预测精度上具有显著优势 ， 并在处理公告事件影响方面表现优异 。
+关键词 ： 股价走势预测 ； 事件建模 ； 长短期记忆网络 ； 注意力机制
+文献标志码 ： A 中图分类号 ： TP 183 doi ： 10 . 3778 /j.issn. 1002 - 8331 . 2412 - 0437
+Stock Price Trend Prediction Based on Event-Aware LSTM Model
+WU Xie
+1 ， 2
+, ZHAO Guanying
+2
+, LIU Hongzhi
+1 +
+, NI Ziheng
+1
+, SUN Tianqi
+1
+1 .School of Software & Microelectronics, Peking University, Beijing 100871 , China
+2 .Security Department, Peking University, Beijing 100871 , China
+Abstract ： Stock price trend prediction is a critical issue in securities investment. Due to the nonlinear, volatile, and noisy
+characteristics of stock price sequences, traditional time series forecasting models often struggle to effectively capture
+these dy nam ics. To address these challenges, this paper presents an event LSTM model that modifies the cell structure of
+long short- term memory (LSTM) networks, allowing for the effective integration and modeling of both non- periodic
+event information and periodic stock price data. Specifically, a dedicated event control gate is incorporated into the LSTM
+cell structure to process non- periodic event information, enabling the model to effectively capture the impact of such
+events on stock price trends. Additionally, an attention mechanism is utilized to highlight the contributions of historical
+key information, thereby reducing the influence of noisy data and achieving more accurate predictions of stock price
+trends. Experimental results demonstrate that the proposed model significantly outperforms existing models in terms of
+pre diction accuracy, and exhib its exceptional performance in accounting for the effects of announcement events.
+Key words ： stock price trend prediction; event modeling; long short-term memory network; attention mechanism
+基金项目 ： 湖南省长沙市重大科技专项 （ kh 2401025 ） ； 国家重点研发计划 （ 2022 YFB 2703300 ） 。
+作者简介 ： 吴勰 （ 1998 — ） ， 男 ， 硕士 ， 研究实习员 ， CCF 会员 ， 研究方向为时序模型 、 集成学习 、 金融数据分析等 ； 赵冠英 （ 1975 — ） ，
+男 ， 研究实习员 ， 研究方向为时序模型 、 数据安全等 ； 刘宏志 （ 1982 — ） ， 男 ， 博士 ， 教授 ， CCF 杰出会员 ， 研究方向为信息
+融 合 、 推 荐 系 统 、 集 成 学 习 ； 倪 子 恒 （ 2001 — ） ， 男 ， 硕 士 研 究 生 ， 研 究 方 向 为 时 间 序 列 预 测 、 集 成 学 习 等 ； 孙 天 琦
+（ 1999 — ） ， 男 ， 硕士研究生 ， 研究方向为推荐系统 、 数据挖掘 、 集成学习 。
+收稿日期 ： 2024 - 12 - 30 修回日期 ： 2025 - 05 - 09 文章编号 ： 1002 - 8331 （ 2025 ） 22 - 0295 - 09
+Computer Engineering and Applications 计算机工程与应用 295
+
+
+--- PAGE 2 ---
+Computer Engineering and Applications 计算机工程与应用2025 ， 61 （ 22 ）
+致这些方法的预测性能受限 。 此外 ， 随着市场环境的日
+益复杂化 ， 仅利用周期性的历史交易和公司财务数据 ，
+已不足以全面把握影响股价走势的关键因素 。
+近年来 ， 随着深度学习的快速发展和广泛应用 ， 基
+于深度学习的模型逐渐展现出在处理复杂非线性关系
+方面的优势 。 例如 ， GRU （ gated recurrent unit ） 和 LSTM
+（ long short-term memory ）
+[ 2 ]
+等模型能够捕捉股价时间
+序列中的复杂动态变化 ， 显著提高预测的准确性 。 然
+而 ， 现有研究在很大程度上忽略了非周期性事件 ， 特别
+是对股价具有重要影响的上市公司公告事件 。 这些公
+告事件通常具有随机性和突发性 ， 难以直接融入传统时
+间序列模型中 。 因此 ， 如何有效地将这类事件纳入股价
+预测模型成为当前亟待解决的难题 。
+针对这一问题 ， 本文提出了一种基于事件 LSTM 的
+股价走势预测模型 。 该模型通过修改长短期记忆网络
+（ LSTM ） 的细胞结构 ， 引入事件信息控制门 ， 以精细化
+建模公司公告等非周期性事件 ， 捕捉事件信息对股价走
+势的即时影响 。 在此基础上 ， 利用注意力机制突出关键
+事件的重要性 ， 进而增强模型对长期依赖信息的处理能
+力 。 通过这一创新 ， 模型在综合考虑周期性时序信息与
+非周期性事件信息的同时 ， 有效提升了对市场波动的反
+应能力和预测精度 。 实验结果表明 ， 本文提出的模型在
+预测精度上显著优于现有的模型 ， 在处理公告事件影响
+方面表现出色 。
+1 相关工作
+由于股票价格序列具有非线性 、 高噪声等特性 ， 股
+票价格走势预测是金融领域有待解决的一个难题 。 传
+统的计量模型曾被广泛使用 ， 但由于其线性结构的限
+制 ， 预测效果并不理想 。 随着机器学习技术的发展 ， 研
+究者开始尝试运用决策树 、 支持向量机等方法进行股价
+走势预测 。 然而 ， 传统机器学习方法存在应用场景单一 的
+缺点 ， 无法很好地应对情况复杂的股票市场 。 此外 ， 它 们
+往往局限于特定市场某段时间的预测 ， 普适性有待提 高 。
+随着深度学习的快速发展 ， RNN （ recurrent neural
+network ）
+[ 3 ]
+、 LSTM
+[ 4 ]
+、 GRU 和 CNN （ convolutional neural
+network ） 等方法被广泛应用于股价走势预测 ， 并表现出
+较强的拟合能力与泛化性 。 Chong 等人
+[ 5 ]
+利用递归神经
+网络与分层自编码器提高了股价预测精度 。 但这些基
+于周期性交易数据的模型在应对政策变化 、 公司公告等
+非周期性事件时 ， 缺乏有效的动态感知机制 ， 制约了模
+型的实用性与解释力 。
+针对这一问题 ， 越来越多研究尝试将非周期性事件
+信息引入股价预测模型 ， 形成了 “ 事件驱动 ” 建模的新趋
+势 。 例如 ， Li 等人
+[ 6 ]
+提出了一种多模态事件驱动的 LSTM
+模型 ， 通过自然语言处理技术从在线新闻中提取文本信
+息 ， 并 结 合 市 场 事 件 数 据 构 建 多 模 态 数 据 集 ， 再 利 用
+LSTM 学习数 据间复杂的时序关系 ， 显著提高了股票价
+格的预测精度 。 Ding 等人
+[ 7 ]
+则提出了一种知识驱动的
+事件嵌入方法 ， 借助领域专家知识和外部事件数据 ， 将
+事件信息转化为向量嵌入到预测模型中 ， 以提升模型对
+市场驱动因素的把握能力 。 这类方法体现了通过结构
+化 引 入 外 部 事 件 信 息 以 改 善 股 价 预 测 效 果 的 发 展 趋
+势 。 此外 ， 一些研究专门分析了特定事件对股价的影
+响 。 实证结果表明 ， 股票拆分和红利派息等公司公告往
+往会引起市场剧烈波动
+[ 8 - 10 ]
+， 这凸显了将此类非周期性
+事件纳入预测模型的重要性 。
+另一类研究路线围绕 Transformer 模型展开 。 V as -
+wani 等人
+[ 11 ]
+首次提出的 Transformer 模型采用自注意力
+机制 ， 有效捕捉序列中的长距离依赖关系 ， 在时间序列
+预测中表现出色 。 Li 等人
+[ 12 ]
+基于注意力机制提出了多
+输入 LSTM 模型 ， 用于股票价格预测 。 Liu 等人
+[ 13 ]
+进一
+步发展了非平稳 Transformer 模型 ， 以提升非平稳时间
+序列的建模能力 。 Li 等人
+[ 14 ]
+则提出了 MASTER （ market-
+guided stock transformer ） 模型 ， 通过融入市场背景信息
+增强 Transformer 模型的预测性能 。 Wang 等人
+[ 15 ]
+验证了
+深度 Transformer 在股票市场指数预测中的优异表现 。
+此外 ， Liu 等人
+[ 16 ]
+提出的 Pyraformer 模型 ， 通过金字塔注
+意 力 机 制 高 效 捕 捉 长 期 依 赖 性 。 这 些 研 究 展 现 了
+Transformer 在序列建模中的潜力 ， 但对非周期性 、 突发
+事件的建模能力仍存在不足 。
+除了上述方法之外 ， 研究者也在模型结构改进和多
+源数据融合方面取得了丰富成果 。 Xu 等人
+[ 17 ]
+提出了
+REST （ relational event-driven stock trend forecasting ） 框
+架 ， 从关系事件角度预测股价走势 ， 代表了事件驱动股
+价预测方法的前沿进展 。 Hu 等人
+[ 18 ]
+将股票交易数据与
+新闻文本情感相结合 ， 提高了预测准确度 。 Pang 等人
+[ 19 ]
+提出了新颖的神经网络架构 。 Zhang 等人
+[ 20 ]
+通过挖掘多
+频交易模式来捕捉复杂市场行为 。 上述方法均显著改
+进了股价预测效果 。 Nabipour 等
+[ 21 ]
+比较评估了多种深
+度学习模型的预测效果 ， 验证了深度学习方法的有效
+性 。 Jiang
+[ 22 ]
+综述了近年深度学习在股价预测中的应用
+进展 ， 指出了数据非平稳性和模型可解释性等挑战 。 针
+对这些问题 ， Li 和 Pan
+[ 23 ]
+构建了融合公司公告事件与股
+价数据的集成模型 ， 进一步提升了预测精度 。
+综上 ， 尽管当前主流方法在股价序列建模能力上各
+具优势 ， 但在有效整合 “ 周期性时序数据 ” 与 “ 非周期性
+事 件 数 据 ” 方 面 仍 存 在 显 著 不 足 。 为 此 ， 本 文 从 现 有
+LSTM 架构出发 ， 通过对 LSTM 细胞结构的改造 ， 并在
+此基础上进一步引入注意力机制 ， 从而有效处理非周期
+性事件信息 ， 缓解噪声数据干扰 ， 提升预测准确性 。
+2 问题定义
+假设有一家上市公司 ， 该公司的历史股票交易序列
+数 据 和 公 告 事 件 信 息 为 P 和 A ， 其 中 P = ( p 1 , p 2 , ⋯ ,
+296
+
+
+--- PAGE 3 ---
+2025 ， 61 （ 22 ）
+p L ) ∈ R
+L × α
+是长度为 L 的时 间序列 ， 每个时刻的交易观
+测特征向量 p t 的维度为 α ； A = ( a 1 , a 2 , ⋯ , a L
+a
+) ∈ R
+L
+a
+× β
+是长度为 L a 的非周期型公告事件信息 ， 每个事件信息
+a t 的维度为 β 。
+股价走势预测的目标是针对给定公司 ， 基于其当前
+时刻 t 和历史的股票交易序列数据 P
+t
+和公告事件信息
+A
+t
+， 预测未来一个时间单位的收益率 ：
+r  
+t + 1 = f θ ​( P
+t
+, A
+t
+​) （ 1 ）
+其中 ， f θ 是基于周期性股票交易序列数据和非周期性
+公告事件数据的预测模型 。
+3 模型设计
+股票价格走势受公司公告等非周期性事件影响 ， 但
+现有模型往往仅利用周期性交易数据 ， 难以有效捕捉此
+类事件的影响 。 为此 ， 本文提出 EventLSTMA TT 模型 ，
+相比传统方法 ， 它能将非周期性事件信息和周期性股价
+信息进行有效融合建模 ， 从而提升股价预测准确性 。
+EventLSTMA TT 模型框架如图 1 所示 。 首先 ， 输入
+历史股票交易序列数据和公告事件信息 P 和 A 。 嵌入
+层 （ embedding layer ） 负责将历史股票交易数据与公告
+事件数据映射到低维的潜在语义空间 。 长短期记忆网
+络层 （ LSTM layer ） 负责学习并捕捉历史交易数据中的
+时序依赖关系 ， 同时考虑公告事件的非周期特征对股价
+走势的影响 ， 从而充分挖掘两者之间的内在规律 。 它由
+两层组成 ， 如图 1 左侧所示 ， 第一层为改良后的 Event-
+L STM Cell ， 主要用于挖掘公告事件信息与交易数据之
+间的时序规律 ， 并实现这两类信息的有效融合 ； 第二层
+为传统的 LSTM Cell ， 通过持续学习更复杂的时序特
+征 ， 深入理解长期依赖关系 。 接收历史股票交易数据的
+输入 ， 负责捕捉交易数据的时序依赖关系 ， 提取出股票
+价 格 变 化 的 时 间 序 列 特 征 。 上 层 LSTM 则 接 收 下 层
+LSTM 的输出 ， 并融合公告事件数据 ， 进一步捕捉公告
+事件对股价走势的影响 ， 尤其是公告事件中的非周期性
+特征 。 注意力层 （ attention layer ） 负责对历史信息的贡
+献度进行建模 ， 确保模型能够更准确地识别和利用对股
+价预测最有影响的事件信息 ， 同时避免一些噪音数据的
+干扰 。 最后 ， 预测层 （ prediction layer ） 利用综合的历史
+信息 ， 结合注意力机制的加权结果 ， 预测下一个时间单
+位的股票收益率 。
+3 . 1 LSTM 层
+3 . 1 . 1 事件 LSTM 细胞结构
+传统 LSTM 模型在处理周期性时序数据时表现良
+好 ， 能 够 有 效 捕 捉 时 序 数 据 中 的 长 期 依 赖 。 然 而 ，
+LSTM 对非周期性事件数据的建模能力较弱 ， 尤其对于
+突发和随机性强的公告事件 ， 无法有效捕捉其对股价的
+影响 ， 这可能导致预测结果的偏差 。 针对这一问题 ， 本
+文提出了一种改进方法 ， 通过隐式融合公告事件数据 ，
+引入事件信息控制门 ， 使模型能够更灵活地整合非周期
+性信息 ， 从而更好地处理这些事件对股价走势的影响 。
+ 
+ 
+ 
+ 
+ 
+ 
+Announcement Embedding Layer
+EventLSTM Cell
+LSTM Cell
+Temporal 
+trading data
+Non-temporal  
+announcement text
+Time Series
+Feed-Forward Network
+Attention
+Prediction
+Attention Score α
+EventLSTM Cell
+EventLSTM Cell
+Input 
+Trading Data Embedding Layer
+Query
+Key & Value
+Attention Output
+hidden states at 
+different times
+LSTM Cell
+LSTM Cell
+…
+…
+…
+…
+Difference
+…
+Embedding 
+Sliding window
+…
+…
+LSTM
+…
+σ
++
+σ
+tanh
+Forget gate
+Input gate
+σ
+σ
+tanh
+Output gate
+Event gate
++
+×
+tanh
+σ
+×
+×
+×
+×
++
+σ
+tanh
+Forget gate
+Input gate
+tanh
+σ
+Output gate
+C0
+f1
+h0
+i1 o1
+C1
+h1
+X1
+LSTM without non-temporal inputče.g., t1)
+EventLSTM with non-temporal inputče.g., t2)
+C1
+h1
+X2 N2
+C2
+h2
+f2 i2 n2
+o2
+rt+1
+α0 α1 αt
+h10 h11
+h1t
+c1t
+h1t
+c10
+h10
+h00 h01 h0t
+c00
+h00
+c01
+h01
+c11
+h11
+c1t-1
+h1t-1
+c0t-1
+h0t-1
+c0t
+h0t
+xt nt
+a0 a1 a2 a3 a4 a5 a6 at at+1
+pt+1p0 p1 p2 p3 p4 p5 p6 pt
+×
+r  
+t + 1
+图 1 预测模型框架图
+Fig. 1 Prediction model framework
+C  
+0
+C  
+1
+吴 勰 ， 等 ： 基于事件 LSTM 模型的股价走势预测 297
+
+
+--- PAGE 4 ---
+Computer Engineering and Applications 计算机工程与应用2025 ， 61 （ 22 ）
+具 体 而 言 ， 本 文 设 计 了 两 种 改 良 的 LSTM 细 胞
+（ cell ） 结构 ： EventLSTMA 和 EventLSTMB 。 EventLSTMA
+细胞通过事件控制门调整 LSTM 的输入 ， 从而实现非周
+期 性 事 件 信 息 与 周 期 性 时 序 数 据 的 有 效 结 合 ； 而
+EventLSTMB 细胞进一步优化了公告事件与历史交易
+数据的融合方式 ， 通过非周期性输入对 LSTM 中隐藏层
+的控制 ， 全面捕捉周期性与非周期性信息的交互 ， 进而
+提升模型的预测能力 。
+EventLSTMA 细胞结构如图 2 所示 ， 通过事件信息
+控制门将非周期性公告事件数据与周期性交易数据输
+入结合 ， 生成一个新的门控变量 。 该变量综合了历史交
+易数据和当前公告事件的影响 ， 着重强调非周期性数据
+在控制当前时刻交易数据输入中的关键作用 。 具体而
+言 ， 当前单元状态在 LSTM 原有输入门的基础上 ， 通过
+新增的事件控制门 ， 利用非周期性公告数据来调节周期
+性时序数据的输入 。 这意味着 ， 公告事件的特征能够直
+接影响当前时刻的交易数据 ， 使得模型能够根据不同公
+告的内容动态调整对股价走势预测的贡献 ：
+n t = σ ( )W n ⋅ [ ]h t - 1 , N t + b n （ 2 ）
+C t = f t ⋅ C t - 1 + i t ⋅ n t ⋅ C
+ 
+t （ 3 ）
+其中 ， n t 是结合输入和事件信息的新门控变量 ， W n 和
+b n 分别是相关的权重矩阵和偏置项 ， h t - 1 表示前一时
+间步的隐藏状态 ， f t 是遗忘门 ， i t 是输入门 ， C t 是当前
+时间步的记忆状态 ， C
+ 
+t 是候选记忆状态 。
+EventLSTMB 细胞结构如图 3 所示 ， 在传统 LSTM
+的基础上添加了一个独立的事件控制门 ， 用于捕捉非周
+期性公告事件对当前时间步的影响 。 该控制门与周期
+性交易数据的输入门 、 遗忘门和输出门完全独立 ， 专门
+处理非周期性公告事件的动态特征 。 这种独立设计确
+保了公告事件在模型中有专门的处理路径 ， 不会受到交
+易序列周期性模式的干扰 。 通过这种方式 ， 模型能够灵
+活应对突发性事件的影响 ， 使得当前周期性交易数据和
+非周期性事件数据在建模时处于同等地位 。 具体而言 ，
+EventLSTMB 生成两个候选单元状态 ， 分别代表来自周
+期性数据和非周期性数据的信息 ， 然后将这两者结合用
+于更新最终的单元状态 ， 从而确保每个公告事件在预测
+过程中得到单独建模和处理 ：
+n t = σ ( )W n ⋅ [ ]h t - 1 , N t + b n （ 4 ）
+C t = f t ⋅ C t - 1 + i t ⋅ C
+ 
+t 1 + n t ⋅ C
+ 
+t 2 （ 5 ）
+其中 ， C
+ 
+t 1 和 C
+ 
+t 2 分别表示两个不同的候选记忆状态 ， 通过
+当前输入和前一时间步的隐藏状态计算得到 ， 两个候选
+记忆状态共同作用 ， 影响最终的记忆状态 C t 。
+总体来说 ， EventLSTMA 和 EventLSTMB 两种事件
+LSTM Cell 各具特色 ， 可以更好地利用非周期性事件数
+据 。 在当前时刻没有非周期性输入的情况下 ， 两种事件
+LSTM Cell 都将退化为传统的 LSTM Cell ， 只考虑当前
+时刻周期性交易数据的影响 。 这一设计确保了模型在
+没有公告事件数据时仍能正常运行 ， 保持预测能力 。 通
+过 EventLSTMA ， 非周期性信息能够动态调整其对周期
+性输入的影响 ， 从而使模型灵活应对不同公告事件对股
+价的潜在影响 ； 而 EventLSTMB 则通过独立的事件控制
+门 ， 确保公告事件的动态特征能够被专门处理 ， 不受周
+期性模式的干扰 。 这两种方法均可以使得模型在应对
+复杂市场环境和突发性事件时 ， 具有更强的适应性和准
+确性 。
+3 . 1 . 2 双层长短期记忆网络设计
+为了进一步增强模型对时序关系的建模能力并提
+高 预 测 的 准 确 性 ， 本 文 引 入 了 一 种 循 环 层 结 构 ， 通 过
+细 胞单元拼接的方式实现 。 该结构由两层组成 ： 第一
+层 采用改进的 EventLSTM Cell ， 第二层则保留传统的
+LSTM Cell 。 第一层的 EventLSTM Cell 主要用于挖掘
+公告事件信息与交易数据之间的时序规律 ， 并实现这两
+类信息的有效融合 。 通过这种融合 ， 模型能够更加全面
+地捕捉不同数据之间的关联性及其时序特征 ， 从而提高
+了整体的预测能力 ：
+o t = σ ( )W o ⋅ [ ]h
+0 (t - 1 )
+, x t + b o （ 6 ）
+h 0 t = o t ⋅ t a n h ( C t ) （ 7 ）
+其中 ， o t 为 t 时刻输出门的输出 ， h 0 t 为融合后的特征 ，
+h
+0 (t - 1 )
+是 t - 1 时刻第一层的隐藏状态 ， x t 是 t 时刻的价
+格信息 ， W o 和 b o 是可学习参数矩阵 。
+双层 LSTM 结构不仅能有效提取公告事件与股价
+之间的局部关联 ， 还能够在第二层中通过持续学习更复
+杂的时序特征 ， 深入理解长期依赖关系 。 这样的设计思
+路旨在通过多层次的时序建模 ， 逐步提升模型对细粒度
+Xt
+Ct
+σ
++
+σ
+tanh
+Forget gate
+Input gate
+σ
+Nt
+σ
+tanh
+Output gate
+Event gate
+ot
+nt
+Ct-1
+ht-1
+ft it
+ht
+×
+×
+图 2 EventLSTMA 细胞结构示意图
+Fig. 2 Schematic of EventLSTMA cell structure
+C  
+t
+σ
+×
++
+σ
+×
+tanh
+Forget gate
+Input gate
+σ
+σ
+tanh
++
+×
+tanh
+Xt
+Ct
+Nt
+Output gate
+Event gate
+ot
+nt
+Ct-1
+ht-1
+ft it
+ht
+图 3 EventLSTMB 细胞结构示意图
+Fig. 3 Schematic of EventLSTMB cell structure
+C  
+t 1 C  
+t 2
+298
+
+
+--- PAGE 5 ---
+2025 ， 61 （ 22 ）
+和全局趋势的捕捉能力 ， 从而增强 对复杂时序模式的解
+析和股价走势的预测准确度 。 通过层级化的结构 ， 模型 不
+仅能够更好地适应短期和长期数据的特征变化 ， 还能
+在处理非周期性和突发性事件时展现更高的灵活性与
+适应性 ， 显著提升整体预测性能 。 其对应的计算过程如 下 ：
+c 1 t , h 1 t = L S T M ( c
+1 (t - 1 )
+, h
+1 (t - 1 )
+, h 0 t ) （ 8 ）
+其中 ， c 1 t 为 t 时刻的细胞状态 ， h 1 t 为 t 时刻的隐藏状态 。
+3 . 2 注意力层
+为了更充分地利用公告事件数据 ， 并捕捉股价序列
+中不同部分之间的长距离依赖关系 ， 本文在 EventLSTM
+模型中引入了注意力机制 ， 以增强对关键信息的提取能
+力 。 如图 1 所示 ， 在 LSTM 层上添加了注意力层 ， 旨在
+动态调整每个时刻隐藏状态的重要性 。 传统的 LSTM
+模型在处理复杂时序数据时 ， 直接依赖最后一个隐藏状
+态可能会忽略一些重要的历史信息 ， 特别是与公告事件
+密切相关的特征 。 通过引入注意力机制 ， 模型能够对时
+序中每一个时刻的隐藏状态进行加权 ， 从而聚焦于那些
+对股价预测具有关键影响的公告事件 。 具体而言 ， 注意
+力层对每个时间步 LSTM 单元输出的隐藏状态进行加
+权汇总 ， 使得重要的公告事件信息能够与历史交易数据
+有效结合 。 具体计算过程如下 ：
+α = S o f t m a x
+■
+■
+|
+|
+■
+■
+|
+|
+Q K
+T
+d k
+（ 9 ）
+r   = F F N ( α V ) （ 10 ）
+其中 ， Q = h 1 t 表示第二层最后一个时间步的隐藏状态 ，
+K = V = [ h 1 0 , h 1 1 , ⋯ , h 1 t ​] 分别表示第二层各时间步隐藏
+状态的集合 ， d k 是 K 、 V 向量的维度 ， 通过前馈神经网
+络 （ feed forward neural network ， FFN ） 对注意力权重加
+权进行非线性变换 ， 从而提升模型的表达能力 。 r   表示
+模型最终的输出结果 ， 即对于收益率的预测 。
+3 . 3 模型训练
+EventLSTMA TT 模型训练伪代码如下所示 。
+算法 1 EventLSTMA TT 训练
+输入 ： 训练数据 D , 最大 epoch 数 N , 早停阈值 ϵ , 序列长
+度 L , 学习率 α 。
+输出 ： 训练好的模型参数 Θ 。
+1 . repeat
+2 . 初始化迭代次数 t ← 0
+3 . 初始化每个 epoch 的损失 L ← 0
+4 . for i t e r a t i o n = 1 , 2 , ⋯ d o
+5 . t ← t + 1
+6 . 随机选一批训练数据 B = ( x , n , r ) ∈ D , 其中
+x ∈ R
+L × d
+x
+, n ∈ R
+L × d
+n
+, r ∈ R
+7 . 初始化 EventLSTM 单元
+h 0 0 , c 0 0 ← E v e n t L S T M C e l l ( )x 0 , n 0
+8 . if 进行 dropout 操作
+9 . h 0 0 , c 0 0 ← D r o p o u t ( )h 0 0 , D r o p o u t ( )c 0 0
+10 . end if
+11 . 初始化 LSTM 单元
+h 1 0 , c 1 0 ← L S T M C e l l ( )h 0 0
+12 . 将隐藏状态 h 1 0 连接到隐藏状态集合 H
+13 . for i = 1 , 2 , ⋯ , L do
+14 . h 0 i , c 0 i ← E v e n t L S T M C e l l ( )x i , n i
+15 . if 进行 dropout 操作
+16 . h 0 i , c 0 i ← D r o p o u t ( )h 0 i , D r o p o u t ( )c 0 i
+17 . end if
+18 . h 1 i , c 1 i ← L S T M C e l l ( )h 0 i
+19 . H ← c o n c a t ( )H , h 1 i
+20 . end for
+21 . H ← D o L P r o d u c t A t t e n t i o n ( )h 1 i , H , H
+22 . r   ← L i n e a r ( H )
+23 . 计算迭代损失 L i t e r ← M S E ( r , r   )
+24 . 更新轮次损失 L ← L + L i t e r
+25 . end for
+26 . 计算轮次损失 L ← L / t
+27 . 使用 Adam 优化器更新参数 Θ ← Θ - α
+∂ L
+∂ Θ
+28 . until 达到最大训练轮数 N 或早停阈值 ϵ
+29 . return 训练后的模型参数 Θ
+该算法接收一个批次的股票价格数据和公告事件
+数据作为输入 。 首先 ， 初始化隐藏状态和细胞状态 。 然
+后 ， 数据经过两层 LSTM 处理和转换 ： 第一层由串联的
+EventLSTM Cell 组 成 ， 第 二 层 由 串 联 的 标 准 LSTM
+Cell 构成 。 每个 EventLSTM Cell 接收前一个单元的隐
+藏状态 、 细胞状态以及当前时间步的价格和公告数据作
+为输入 ； 而每个 LSTM Cell 接收前一个 LSTM 单元的隐
+藏状态 、 细胞状态和第一层对应 EventLSTM Cell 的隐
+藏状态 。 接下来 ， 算法通过点积注意力机制处理第二层
+最后一个 LSTM Cell 的隐藏状态 （ 作为查询 ） ， 并将第二
+层所有 LSTM Cell 的隐藏状态集合作为键和值 。 点积
+注意力计算的结果输入前馈网络 ， 得到模型的预测输
+出 ， 并计算 MSE 损失 ， 最终用 Adam 优化器进行参数优 化 。
+4 实验分析
+4 . 1 实验数据
+为了更好地验证模型有效性和泛化性 ， 本文选取在
+深交所正常上市的万科 A （ 000002 ） 、 国华网安 （ 000004 ）
+等 6 家公司自上市起至 2023 年 6 月 31 日的股票交易数
+据和公告事件作为实验数据 。
+股票交易数据包括开盘价 、 收盘价 、 最高价 、 最低价
+和收益率 ， 并利用训练数据进行最大最小归一化处理以
+消除量纲差异 。 对于事件信息 ， 本文重点关注公告披露
+中的 8 类事件 ， 包括资产重组类 、 股权结构变更类 、 收益
+变更类 、 违规与亏损类 、 持股变动类 、 经营条件变更类 、
+高层变动类和业绩预告类 。 公告事件数据包含利 好公
+告和利空公告 ， 对于利好公告 ， 给予正向的 “ 1 ” 进行标
+吴 勰 ， 等 ： 基于事件 LSTM 模型的股价走势预测 299
+
+
+--- PAGE 6 ---
+Computer Engineering and Applications 计算机工程与应用2025 ， 61 （ 22 ）
+注 ， 对于利空公告 ， 给予负向的 “ − 1 ” 进行标注 。 通过相
+关研究调查和实证分析 ， 已明确各类公告事件对股票的
+具体影响 ， 如表 1 所示 。
+由于公告事件与价格数据在时间上不完全对齐 ， 为
+了便于后续时序建模 ， 本文将非交易日的公告特征后移
+至最近交易日 。 为缓解事件数据稀疏性 ， 采用滑动窗口 聚
+合第 t − 7 日至第 t 日的事件特征 ， 并引入自然衰减系数
+以模拟事件影响力随时间的自然衰减 ， 具体公式如下 ：
+φ (t ) = e
+- a e
+- b ( d e c a y - t )
++ b i a s （ 11 ）
+b i a s = 1 - e
+- a e
+- b ⋅ d e c a y
+（ 12 ）
+其中 ， a 和 b 是正的实数参数 ， 用于控制衰减的速度和
+形态 ， 参数 a 影响曲线的初始值 ， 而参数 b 影响曲线的
+衰减速度 ， 即曲线下降的快慢 。 d e c a y 是一个时间参
+数 ， 指示从何时开始计算衰减 。 b i a s 偏置项是为了调整
+整 个 函 数 的 基 线 值 ， 使 其 不 完 全 趋 于 0 。 在 本 模 型 中
+a = 2 . 5 ， b = 1 ， d e c a y = 5 。
+4 . 2 实验设置
+本文实验将数据集按照 8 ∶ 2 的比例及时间先后顺
+序划分为训练集和测试集 。 同时 ， 在训练集中按照时间
+先后划分出最后 20 % 数据作为验证集 。 实验中迭代次
+数设定为 60 ， 批量大小为 16 ， 循环层隐藏大小为 16 ， 单
+个样本的序列长度为 20 ， 学习率为 0 . 001 ， 并选择了 Ad am
+优 化 器 作 为 优 化 算 法 ， 损 失 函 数 选 择 均 方 误 差 （ mean
+square error ， MSE ） 。 此外 ， 在引入注意力机制时 ， 采用
+点乘的方式计算注意力分数 。
+为了验证所提方法在股价走势预测任务上的效性 ，
+采用以下基准模型进行对比分析 ：
+（ 1 ） ARIMA 是一种经典的时间序列预测模型 ， 它结
+合了自回归 （ AR ） 和移动平均 （ MA ） ， 可以根据过去的观
+测值预测未来的值 。
+（ 2 ） GRU 是一种改进的 RNN 结构 ， 它通过门控单元
+来控制信息的流动 ， 以有效地捕捉序列中的长期依赖关
+系 。 参数设置与本文提出的模型一致 。
+（ 3 ） RNN 是一种经典的深度学习 模型 ， 关键特性是
+其循环结构 ， 允许信息在网络内部进行传递 ， 从而捕捉
+序列数据中的长期依赖关系 。 参数设置与本文提出的
+模型一致 。
+（ 4 ） Transformer 是一种基于自注意力机制的深度学
+习模型 ， 广泛应用于自然语言处理任务 。 相比于传统的
+循 环 结 构 ， Transformer 并 行 性 更 高 ， 能 够 更 好 地 捕 捉
+长 距离依赖关系
+[ 9 ]
+。 参数设置方面 ， 本文只使用 encoder
+部 分 ， 采 用 原 始 的 绝 对 位 置 编 码 （ sinusoidal positional
+en coding ） ， 词嵌入维度 （ d_model ） 为 128 ， 多头自注意力
+的注意力头个数 num_heads 为 8 ， encoder layer 数目为 2 ，
+每个 encoder layer 的 feedforward 维度为 256 ， 使用 Ad am
+优化器 。
+（ 5 ） Pyraformer 是一种基于低复杂度的金字塔注意
+力机制的 Transformer 模型 ， 主要设计用于长期时间序
+列的建模和预测
+[ 16 ]
+。 参数设置方面 ， 学习率为 0 . 000 01 ，
+嵌入维度为 512 ， 多头自注意力的注意力头个数为 4 ， 使
+用 Adam 优化器 。
+（ 6 ） NSTransformer-S 是 NSTransformer 模型的简化
+版本 ， 旨在解决其他方法中出现的平稳化处理问题 。 通
+过引入序列平稳化和去平稳化注意力机制 ， NSTransformer -
+S 使得模型在提升预测性能方面更加稳定
+[ 11 ]
+。 参数设置
+方面 ， 嵌入维度为 256 ， 多头自注意力的注意力头个数为
+4 ， encoder layer 数目为 2 ， decoder layer 数目为 1 ， 全连
+接层维度为 256 ， 学习率为 0 . 001 ， projector （ 去平稳化 ） 的
+隐藏层个数为 2 ， 其余参数设置与本文一致 ， 使用 Adam
+优化器 。
+4 . 3 评价指标
+为了更直观地评价各种模型的预测性能 ， 选用平均
+绝对误差 （ mean absolute error ， MAE ） 和中位数绝对误
+差 （ median absolute error ， MedAE ） 作为评价指标 ， 对预
+测结果进行综合评价 。 计算公式 ：
+M A E =
+1
+n
+∑
+i = 1
+n
+|| r i - r  
+i （ 13 ）
+M e d A E = m e d i a n ( )|| r 1 - r  
+1 , || r 2 - r  
+2 , … , || r n - r  
+n （ 14 ）
+其中 ， n 为样本总量 ， r 为真实的收益率值 ， r   为预测的
+收益率值 。 评价指标 MAE 和 MedAE 越小 ， 则预测收益
+率值与真实收益率值之间的差值越小 ， 模型的预测结果
+越准确 。
+4 . 4 实验结果及分析
+4 . 4 . 1 对比实验
+为验证各种模型的预测性能 ， 本文选取股票代码为
+000002 、 000004 、 000006 、 000008 、 000010 和 000012 的 6
+只股票作为实验对象 。 各模型的具体实验结果见表 2 、
+表 3 和表 4 。
+结果表明 ， 在大多数股票上 ， 本文所提出 的 Event-
+LSTMAA TT 和 EventLSTMBA TT 模型的表现优于其他
+类别
+资产重组类
+股权结构变更类
+收益变更类
+违规与亏损类
+持股变动类
+高层变动类
+业绩预告类
+子类别
+完成
+取消
+—
+—
+—
+增持
+减持
+—
+预增
+预减
+事件影响
+利好
+利空
+利好
+利好
+利空
+短期利空 ， 长期利好
+短期利好 ， 长期利空
+利空
+利好
+利空
+表 1 不同类型公告事件对股票的影响
+Table 1 Impact of different types of announcement
+events on stocks
+300
+
+
+--- PAGE 7 ---
+2025 ， 61 （ 22 ）
+基线模型 ， 尤其在 MAE 和 MedAE 的平均性能上均有显
+著提升 。 相比于基线模型 Transformer ， EventLSTMAA TT
+在 MAE 和 MedAE 上的平均提升分别为 4 . 00 % 和 11 . 25 % ，
+而 EventLSTMBA TT 模 型 分 别 提 升 了 2 . 22 % 和 0 . 87 % 。
+结果表明 ， 将公告事件信息与 LSTM 模型结合 ， 并通过
+注意力机制处理时间步的隐藏状态 ， 能够有效提高股价
+走势的预测精度 。
+此外 ， 传统的时间序列模型如 ARIMA 和 RNN 在部
+分股票上表现较差 ， 尤其在非线性特征较为复杂的股票
+（ 如 000006 和 000012 ） 上 。 相比之下 ， 深度学习模型 （ 如
+Transformer 和 EventLSTM 系列 ） 在这些股票上的表现
+具有明显优越 ， 能够更好地捕捉股价时序中的复杂模
+式 以及公告事件的影响 。 值得注意的是 ， EventLST MAA TT
+在股票 000002 、 000004 、 000008 上的表现尤为突出 ， 这
+表明通过引入公告事件信息控制门和注意力机制 ， 能够
+有效捕捉非周期性事件对股价的长期影响 ， 证明了本文
+提出模型的优势 。 在这 3 只股票上 ， Event-LSTMBA TT
+的 表 现 略 逊 于 EventLSTMAA TT 。 原 因 可 能 在 于 ，
+EventLSTMAA TT 采 用 的 EventLSTMA 结 构 在 原 有 输
+入 门 的 基 础 上 ， 通 过 新 增 的 事 件 控 制 门 ， 利 用 非 周期
+性公告数据来调节周期性时序数据的输入 ， 更适合捕捉
+股价的长期波动和事件的长期影响 。 而 Event-LSTM -
+BA TT 采用的 EventLSTMB 结构中 ， 事件控制门与周期
+性交易数据的输入门 、 遗忘门和输出门完全独立 。 这种
+独立的事件控制门设计虽然带来了全面的控制能力 ， 但
+可能过于侧重短期事件的影响 ， 导致对长期趋势的捕捉
+不 足 ， 尤 其 是 在 事 件 较 为 集 中 的 情 况 下 。 尽 管 如 此 ，
+EventLSTMBA TT 的独立事件控制门设计在处理特定公
+告 事 件 时 仍 具 有 显 著 优 势 ， 特 别 是 在 股 票 000004 和
+000006 上表现尤为出色 。
+4 . 4 . 2 消融实验
+为了验证事件 LSTM 网络模型和注意力机制在股
+票预测中的有效性 ， 本文进行了多组消融实验 ， 深入探
+讨模型的内在机制与特性 。 为确保对比结果的可靠性 ，
+实验严格控制了除注意力机制外的所有变量 。 所有模
+型均使用相同的样本数据 、 相近的超参数设置 ， 以及一
+致的训练和评估流程进行训练 ， 具体结果见图 4 。 其中
+LSTMA TT 和 EventLSTMA 分别表示 EventLSTMAA TT
+方法去除事件模块和注意力模块 。
+Model
+ARIMA
+RNN
+GRU
+Transformer
+Pyraformer
+NSTransformer-S
+EventLSTMAA TT （ Ours ）
+EventLSTMBA TT （ Ours ）
+000002
+11 . 861 5
+3 . 181 3
+15 . 664 0
+2 . 667 7
+9 . 639 7
+28 . 300 1
+2 . 558 4
+2 . 539 9
+000004
+10 . 573 2
+8 . 083 1
+7 . 273 0
+2 . 880 0
+7 . 935 3
+14 . 362 7
+2 . 507 1
+2 . 603 9
+000006
+5 . 932 3
+7 . 098 8
+17 . 916 9
+1 . 774 8
+6 . 956 5
+2 . 394 7
+1 . 715 7
+1 . 837 9
+000008
+8 . 549 3
+4 . 640 5
+3 . 352 0
+2 . 752 8
+6 . 271 5
+2 . 933 4
+2 . 357 9
+2 . 372 1
+000010
+5 . 115 1
+2 . 346 1
+5 . 947 3
+2 . 197 8
+10 . 440 7
+3 . 366 9
+2 . 191 8
+2 . 211 5
+000012
+1 . 993 2
+12 . 347 8
+2 . 307 5
+1 . 482 3
+6 . 340 4
+4 . 467 2
+1 . 482 0
+1 . 485 1
+表 2 各模型在不同股票上的 MAE 性能对比
+Table 2 MAE performance comparison of each model on different stocks
+单位 ： %
+Model
+ARIMA
+RNN
+GRU
+Transformer
+Pyraformer
+NSTransformer-S
+EventLSTMAA TT （ Ours ）
+EventLSTMBA TT （ Ours ）
+000002
+8 . 613 2
+1 . 846 0
+14 . 998 5
+1 . 469 3
+6 . 254 4
+26 . 728 6
+1 . 170 3
+1 . 138 7
+000004
+6 . 718 4
+7 . 889 4
+5 . 177 2
+1 . 458 9
+4 . 778 9
+12 . 350 6
+1 . 024 1
+1 . 245 0
+000006
+4 . 039 1
+6 . 942 8
+13 . 014 5
+1 . 282 2
+4 . 586 1
+1 . 793 7
+0 . 887 0
+1 . 384 6
+000008
+5 . 628 7
+2 . 554 7
+1 . 831 3
+1 . 102 5
+4 . 103 4
+2 . 704 1
+0 . 857 6
+0 . 854 6
+000010
+3 . 738 7
+1 . 303 4
+4 . 590 1
+1 . 256 0
+7 . 141 0
+2 . 728 9
+1 . 221 3
+1 . 261 0
+000012
+1 . 479 6
+12 . 597 0
+1 . 861 8
+0 . 991 3
+4 . 349 6
+3 . 174 9
+0 . 970 2
+0 . 964 1
+表 3 各模型在不同股票上的 MedAE 性能对比
+Table 3 MedAE performance comparison of each model on different stocks
+单位 ： %
+Model
+ARIMA
+RNN
+LSTM
+GRU
+Transformer
+Pyraformer
+NSTransformer-S
+EventLSTMAA TT （ Ours ）
+Improvement/%
+EventLSTMBA TT （ Ours ）
+Improvement/%
+MAE
+0 . 072 483
+0 . 073 374
+0 . 046 572
+0 . 067 717
+0 . 022 245
+0 . 079 306
+0 . 087 322
+0 . 021 355
+− 4 . 00
+0 . 021 751
+− 2 . 22
+MedAE
+0 . 065 681
+0 . 050 363
+0 . 038 435
+0 . 054 857
+0 . 011 513
+0 . 052 022
+0 . 074 893
+0 . 010 218
+− 11 . 25
+0 . 011 413
+− 0 . 87
+表 4 各模型整体评价指标均值对比
+Table 4 Mean value comparison of overall evaluation
+吴 勰 ， 等 ： 基于事件 LSTM 模型的股价走势预测 301
+
+
+--- PAGE 8 ---
+Computer Engineering and Applications 计算机工程与应用2025 ， 61 （ 22 ）
+首先 ， 将事件模块引入原始的 LSTM 模型 ， 相比于
+原始 LSTM ， MAE 和 MedAE 平均值分别降低了约 0 . 010
+和 0 . 011 ， 这验证了事件模块在处理非周期性公告事件
+时对模型性能的显著提升 。 在此基础上加入注意力机
+制后 ， 形成的 EventLSTMAA TT 模型 ， 其 MAE 和 MedAE
+平 均 值 较 EventLSTMA 分 别 进 一 步 降 低 了 约 0 . 015 和
+0 . 017 ， 表现出最优的预测效果 。 同样地 ， 将注意力机制
+引入 EventLSTMBA TT 后 ， 其 MAE 和 MedAE 平均值较
+未加入注意力机制时分别降低了约 0 . 015 和 0 . 016 。
+实验结果表明 ， 事件模块和注意力机制的引入在提
+升模型处理非周期性事件和关键时序特征方面均起到
+了重要作用 。
+4 . 4 . 3 超参数分析
+样本序列窗口长度是模型中的关键超参数 ， 它直接
+影响模型所能捕捉和学习的历史信息范围 。 为探索这
+一超参数的影响 ， 分别对样本股票进行了训练 ， 并记录
+了 训 练 过 程 中 EventLSTMAA TT 的 MAE 和 MedAE 变
+化情况 ， 具体结果如图 5 和图 6 所示 。
+从图中可以看出 ， 随着样本序列窗口长度的增加 ，
+模型捕捉和学习的历史信息范围越大 ， 刚开始时 ， 模型
+性能显著提升 。 但是当样本序列窗口长度达到一定大
+小 （ 约为 20 ） 时 ， 模型性能没有继续提升 ， 甚至出现下降
+的情况 。 这是因为窗口长度过大 ， 可能会引入较多噪声
+数据 ， 进而影响模型性能 。 综合考虑模型性能和计算复
+杂度 ， 建议将单个样本序列的长度设置为 20 。
+5 总结
+本文提出了一种结合事件信息控制门和注意力机
+制 的 股 价 走 势 预 测 模 型 ， 通 过 设 计 EventLSTMA 和
+EventLSTMB 两种改进单元 ， 解决了传统 LSTM 在处理
+非周期性公告事件方面的不足 。 EventLSTMA 将公告
+信息与价格数据隐式融合 ， 充分考虑了非时序数据对时
+序数据的影响 ； EventLSTMB 则通过独立事件控制门精
+准建模公告事件的动态特征 ， 确保模型能够有效捕捉非
+周期性事件的影响 。 模型的双层结构设计进一步强化
+了性能 ： 第一层专注于公告与股价数据的融合 ， 第二层
+深入挖掘复杂的时序特征 。 此外 ， 引入的注意力机制使
+模型能够动态加权各时间点的隐藏状态 ， 聚焦于显著影
+响股价的公告事件 。 通过这些创新 ， 模型不仅在周期性
+数据上表现出色 ， 还能精准捕捉非周期性公告事件的长
+期影响 ， 从而为股价预测提供更为全面的解决方案 。
+鉴于股票价格受政治 、 经济 、 社会和心理等多重因
+素影响 ， 其准确预测具有一定难度 。 未来研究可从以下
+方面拓展 ： 首先 ， 在评价体系方面 ， 除预测误差指标外 ，
+可引入多只股票排序准确率 、 年化收益率等更具实践意
+义的评估指标 ， 以全面衡量模型的实际应用价值 ； 其次 ，
+在特征工程方面 ， 可整合 Alpha 158 、 Alpha 360 等业界广
+泛使用的特征因子 ， 结合深度学习模型的优势 ， 构建更
+贴近投资实践的特征体系 ， 从而提升模型的产业适用
+性 。 这 些 改 进 将 有 助 于 推 动 研 究 成 果 向 实 际 应 用 转
+化 。 最后 ， 尽管本文模型设计主要聚焦于个股层面的股
+价走势预测 ， 但 EventLSTMA TT 模型所采用的事件控制
+机制与注意力结构具备一定的通用性 ， 未来研究可进一
+步探索该模型在股票指数预测任务中的适用性 。
+参考文献 ：
+[ 1 ] SHAH D, ISAH H, ZULKERNINE F. Stock market analysis:
+a review and taxonomy of prediction techniques[J]. Interna -
+LSTM
+LSTMATTEventLSTMA
+EventLSTMAATTEventLSTMBATT
+Model
+Error value
+0.04
+0.03
+0.02
+0.01
+0
+MAE Average
+MedAE Average
+图 4 消融实验模型评价指标均值对比
+Fig. 4 Mean model evaluation comparison in ablation study
+Sequence length
+MAE
+0 . 04
+0 . 03
+0 . 02
+0 . 01
+0
+15 20 257
+000002
+000004
+000006
+000008
+000010
+000012
+Mean MAE
+图 5 单个样本序列窗口长度与 MAE 指标关系图
+Fig. 5 Relationship between single sample
+sequence length and MAE
+Sequence length
+MedAE
+0 . 04
+0 . 03
+0 . 02
+0 . 01
+0
+15 20 257
+000002
+000004
+000006
+000008
+000010
+000012
+Mean MedAE
+图 6 单个样本序列窗口长度与 MedAE 指标关系图
+Fig. 6 Relationship between single sample
+sequence length and MedAE
+302
+
+
+--- PAGE 9 ---
+2025 ， 61 （ 22 ）
+tional Journal of Financial Studies, 2019 , 7 ( 2 ): 26 .
+[ 2 ] RA THER A M. LSTM- based deep learning model for stock
+prediction and predictive optimization model[J]. EURO Jour nal
+on Decision Processes, 2021 , 9 : 100001 .
+[ 3 ] CHO K, V AN MERRIENBOER B, GULCEHRE C, et al. Lear -
+ning phrase representations using RNN encoder decoder for
+statistical machine translation[C]//Proceedings of the 2014
+Conference on Empirical Methods in Natural Language Pro -
+cessing. Stroudsburg: ACL, 2014 : 1724 - 1734 .
+[ 4 ] HOCHREITER S, SCHMIDHUBER J. Long short-term memory
+[J]. Neural Computation, 1997 , 9 ( 8 ): 1735 - 1780 .
+[ 5 ] CHONG E, HAN C, PARK F C. Deep learning networks for
+stock market analysis and prediction: methodology, data rep -
+resentations, and case studies[J]. Expert Systems with Appli -
+cations, 2017 , 83 : 187 - 205 .
+[ 6 ] LI Q, TAN J H, WANG J, et al. A multimodal event- driven
+LSTM model for stock prediction using online news[J]. IEEE
+Transactions on Knowledge and Data Engineering, 2021 , 33
+( 10 ): 3323 - 3337 .
+[ 7 ] DING X, ZHANG Y , LIU T, et al. Knowledge- driven event
+embedding for stock prediction[C]//Proceedings of the 26 th
+International Conference on Computational Linguistics: Tech -
+nical Papers, 2016 : 2133 - 2142 .
+[ 8 ] BHUV ANESHWARI D, RAMYA K. Impact of stock split
+announcement on stock prices[J]. International Journal of Man -
+agement, 2014 , 5 ( 3 ): 36 - 46 .
+[ 9 ] TANVEER Z, JAMIL M. The impact of dividend announce -
+ment on stock returns among the ten top companies in Paki -
+stan[J]. Malaysian Management Journal, 2020 , 23 : 47 - 64 .
+[ 10 ] FELIMBAN R, FLOROS C, NGUYEN A N. The impact of
+dividend announcements on share price and trading vol ume:
+empirical evidence from the Gulf Cooperation Council (GCC)
+countries[J]. Journal of Economic Studies, 2018 , 45 ( 2 ): 210 -
+230 .
+[ 11 ] V ASWANI A, SHAZEER N, PARMAR N, et al. Attention
+is all you need[C]//Advances in Neural Information Pro -
+cess ing Systems 30 , 2017 : 5998 - 6008 .
+[ 12 ] LI H, SHEN Y , ZHU Y . Stock price prediction using atten tion-
+based multi-input LSTM[C]//Proceedings of the 2018 Asian
+Conference on Machine Learning, 2018 : 454 - 469 .
+[ 13 ] LIU Y , WU H X, WANG J M, et al. Non- stationary trans -
+formers: exploring the stationarity in time series forecasting
+[C]//Advances in Neural Information Processing Systems
+35 , 2022 : 9881 - 9893 .
+[ 14 ] LI T, LIU Z Y , SHEN Y Y , et al. MASTER: market-guided
+stock transformer for stock price forecasting[J]. Proceed ings
+of the AAAI Conference on Artificial Intelligence, 2024 , 38
+( 1 ): 162 - 170 .
+[ 15 ] WANG C J, CHEN Y Y , ZHANG S Q, et al. Stock market
+index prediction using deep transformer model[J]. Expert
+Systems with Applications, 2022 , 208 : 118 - 128 .
+[ 16 ] LIU S Z, YU H, LIAO C, et al. Pyraformer: low-complexity
+pyramidal attention for long-range time series modeling and
+forecasting[C]//Proceedings of the 10 th International Con -
+ference on Learning Representations, 2022 .
+[ 17 ] XU W T, LIU W Q, XU C, et al. REST: relational event-
+driven stock trend forecasting[C]//Proceedings of the Web
+Conference 2021 . New York: ACM, 2021 : 1 - 10 .
+[ 18 ] HU M, LIANG Z, HE L, et al. Deep learning for stock pre -
+diction using numerical and textual information[J]. IEEE
+Access, 2020 , 8 : 46117 - 46125 .
+[ 19 ] P ANG X W , ZHOU Y Q, W ANG P , et al. An innovative neural
+network approach for stock market prediction[J]. The Jour -
+nal of Supercomputing, 2020 , 76 ( 3 ): 2098 - 2118 .
+[ 20 ] ZHANG L H, AGGARW AL C, QI G J. Stock price prediction
+via discovering multi- frequency trading patterns[C]//Pro -
+ceedings of the 23 rd ACM SIGKDD International Confer -
+ence on Knowledge Discovery and Data Mining. New York:
+ACM, 2017 : 2141 - 2149 .
+[ 21 ] NABIPOUR M, NA YYERI P , JABANI H, et al. Deep learning
+for stock market prediction[J]. Entropy, 2020 , 22 ( 8 ): 840 .
+[ 22 ] JIANG W W. Applications of deep learning in stock market
+prediction: recent progress[J]. Expert Systems with Applica -
+tions, 2021 , 184 : 115537 .
+[ 23 ] LI Y , PAN Y . A novel ensemble deep learning model for
+stock prediction based on stock prices and news[J]. Interna -
+tional Journal of Data Science and Analytics, 2022 , 13 ( 2 ):
+139 - 149 .
+吴 勰 ， 等 ： 基于事件 LSTM 模型的股价走势预测 303

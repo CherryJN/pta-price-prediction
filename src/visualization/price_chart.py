@@ -26,17 +26,15 @@ def prepare_chart_signals(
     *,
     include_bollinger: bool = True,
 ) -> Dict:
-    """Keep Bollinger signals and add JMF signals as a separate chart layer."""
+    """Return chart signals for the active Bollinger rule set.
+
+    JMF signal data is accepted for backward-compatible callers, but it is no
+    longer included in active chart payloads because it is treated only as a
+    comparison rule in the paper.
+    """
     chart_signals = dict(original_signals or {}) if include_bollinger else {}
     chart_signals['outer'] = chart_signals.get('outer', []) if include_bollinger else []
     chart_signals['inner'] = chart_signals.get('inner', []) if include_bollinger else []
-
-    if jmf_signal_df is None or jmf_signal_df.empty:
-        chart_signals['jmf'] = []
-        return chart_signals
-
-    jmf_chart_signal_df = jmf_signal_df.copy()
-    chart_signals['jmf'] = jmf_chart_signal_df.to_dict('records')
     return chart_signals
 
 
@@ -272,13 +270,12 @@ def generate_double_bollinger_chart(df: pd.DataFrame,
     if signals:
         outer_count = len(signals.get('outer', []))
         inner_count = len(signals.get('inner', []))
-        jmf_count = len(signals.get('jmf', []))
-        stats = f"【统计】\n布林外层:{outer_count}个\n布林内层:{inner_count}个\nJMF:{jmf_count}个"
+        stats = f"【统计】\n布林外层:{outer_count}个\n布林内层:{inner_count}个"
         ax1.text(0.28, 0.97, stats, transform=ax1.transAxes, fontsize=8,
                  va='top', ha='left', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.9))
 
     # 信号图例框
-    legend_text = "【信号图例】\n▲/▼布林外层\n●布林内层\n◇/X JMF新规则\n★明天预测\n底部:红趋势|绿震荡"
+    legend_text = "【信号图例】\n▲/▼布林外层\n●布林内层\n★明天预测\n底部:红趋势|绿震荡"
     ax1.text(0.52, 0.97, legend_text, transform=ax1.transAxes, fontsize=8,
              va='top', ha='left', bbox=dict(boxstyle='round', facecolor='lightyellow', alpha=0.9))
 

@@ -1,6 +1,21 @@
 import torch
 
 from src.models.lstm_forest import LSTMForest
+from src.models.lstm_unit import LSTMUnit
+
+
+def test_lstm_unit_uses_supplied_rf_feature_indices_instead_of_random_subset():
+    unit = LSTMUnit(
+        input_dim=5,
+        hidden_size=8,
+        num_layers=1,
+        dropout=0.0,
+        feature_subset_size=2,
+        feature_indices=[1, 3, 4],
+    )
+
+    assert unit.feature_subset_size == 3
+    assert unit.get_feature_indices().tolist() == [1, 3, 4]
 
 
 def test_lstm_forest_reconstructs_final_price_additively_in_delta_mode():

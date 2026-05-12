@@ -3,7 +3,7 @@ import pandas as pd
 from src.visualization.price_chart import prepare_chart_signals
 
 
-def test_prepare_chart_signals_preserves_bollinger_and_adds_jmf_points():
+def test_prepare_chart_signals_preserves_only_bollinger_points():
     original_signals = {
         "outer": [{"type": "BUY", "price": 100.0, "idx": 1}],
         "inner": [{"type": "SELL", "price": 110.0, "idx": 2}],
@@ -25,11 +25,10 @@ def test_prepare_chart_signals_preserves_bollinger_and_adds_jmf_points():
 
     assert chart_signals["outer"] == original_signals["outer"]
     assert chart_signals["inner"] == original_signals["inner"]
-    assert chart_signals["jmf"][0]["price"] == 6527.5
-    assert chart_signals["jmf"][0]["band_price"] == 6591.275
+    assert "jmf" not in chart_signals
 
 
-def test_prepare_chart_signals_can_return_jmf_only_payload():
+def test_prepare_chart_signals_can_disable_bollinger_payload_without_emitting_jmf():
     original_signals = {
         "outer": [{"type": "BUY", "price": 100.0, "idx": 1}],
         "inner": [{"type": "SELL", "price": 110.0, "idx": 2}],
@@ -50,5 +49,4 @@ def test_prepare_chart_signals_can_return_jmf_only_payload():
 
     assert chart_signals["outer"] == []
     assert chart_signals["inner"] == []
-    assert chart_signals["jmf"][0]["price"] == 6527.5
-    assert chart_signals["jmf"][0]["band_price"] == 6591.275
+    assert "jmf" not in chart_signals

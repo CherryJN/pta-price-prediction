@@ -9,7 +9,7 @@ model:
   hidden_size: 64
   num_layers: 2
   dropout: 0.2
-  feature_subset_size: 25
+  feature_subset_size: 30
   num_classes: 3
   target_mode: "delta"
   lambda_price: 0.5
@@ -43,11 +43,21 @@ bollinger:
   inner_sigma: 1.2
   signal_interval: 3
 
+feature_selection:
+  rf:
+    enabled: true
+    target_type: "return"
+    min_features: 20
+    max_features: 30
+    n_estimators: 300
+    random_state: 42
+    max_depth: null
+    cv_splits: 3
+
 output:
   model_path: "outputs/models/best_model.pt"
   prediction_path: "outputs/predictions/"
   chart_path: "outputs/predictions/double_bollinger_bands.png"
-  jmf_chart_path: "outputs/predictions/jmf_trailing_bands.png"
 
 backtest:
   enabled: false

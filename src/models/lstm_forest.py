@@ -46,6 +46,7 @@ class LSTMForest(nn.Module):
                  target_mode: str = 'return',
                  direction_temperature: float = 0.002,
                  direction_epsilon: float = 0.001,
+                 feature_indices: Optional[List[int]] = None,
                  device: str = 'cpu'):
         """
         Args:
@@ -54,7 +55,8 @@ class LSTMForest(nn.Module):
             hidden_size: LSTM隐藏层大小
             num_layers: LSTM层数
             dropout: Dropout比例
-            feature_subset_size: 每个LSTM选择的特征数（论文：K=13，约30%）
+            feature_subset_size: 每个LSTM选择的特征数
+            feature_indices: RF特征选择得到的固定特征索引
             num_classes: 方向分类数（涨/跌/平=3）
             lambda_class: 分类损失权重
             device: 计算设备
@@ -65,6 +67,7 @@ class LSTMForest(nn.Module):
         self.num_models = num_models
         self.hidden_size = hidden_size
         self.device = device
+        self.rf_feature_indices = None if feature_indices is None else list(feature_indices)
 
         # 创建N个LSTM单元
         self.lstm_units = nn.ModuleList([
@@ -73,7 +76,8 @@ class LSTMForest(nn.Module):
                 hidden_size=hidden_size,
                 num_layers=num_layers,
                 dropout=dropout,
-                feature_subset_size=feature_subset_size
+                feature_subset_size=feature_subset_size,
+                feature_indices=self.rf_feature_indices,
             ) for _ in range(num_models)
         ])
 
@@ -327,6 +331,7 @@ def create_lstm_forest(config: Dict) -> LSTMForest:
         target_mode=config.get('target_mode', 'return'),
         direction_temperature=config.get('direction_temperature', 0.002),
         direction_epsilon=config.get('direction_epsilon', 0.001),
+        feature_indices=config.get('feature_indices'),
         device=config.get('device', 'cpu')
     )
 

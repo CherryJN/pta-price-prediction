@@ -24,6 +24,7 @@ class LSTMUnit(nn.Module):
                  num_layers: int = 2,
                  dropout: float = 0.2,
                  feature_subset_size: int = 13,
+                 feature_indices: Optional[Tuple[int, ...] | list[int] | np.ndarray] = None,
                  bidirectional: bool = True):
         """
         Args:
@@ -32,6 +33,7 @@ class LSTMUnit(nn.Module):
             num_layers: LSTM层数
             dropout: Dropout比例
             feature_subset_size: 随机选择的特征数量（K）
+            feature_indices: 外部特征选择器给出的固定特征索引
             bidirectional: 是否使用双向LSTM
         """
         super(LSTMUnit, self).__init__()
@@ -39,13 +41,20 @@ class LSTMUnit(nn.Module):
         self.input_dim = input_dim
         self.hidden_size = hidden_size
         self.num_layers = num_layers
-        self.feature_subset_size = min(feature_subset_size, input_dim)
         self.bidirectional = bidirectional
 
-        # 随机特征选择索引（每个LSTM单元固定）
-        self.feature_indices = np.random.choice(
-            input_dim, self.feature_subset_size, replace=False
-        )
+        if feature_indices is not None:
+            self.feature_indices = np.asarray(feature_indices, dtype=np.int64)
+            if self.feature_indices.ndim != 1 or len(self.feature_indices) == 0:
+                raise ValueError("feature_indices must be a non-empty 1D sequence")
+            if self.feature_indices.min() < 0 or self.feature_indices.max() >= input_dim:
+                raise ValueError("feature_indices contains an out-of-range index")
+            self.feature_subset_size = len(self.feature_indices)
+        else:
+            self.feature_subset_size = min(feature_subset_size, input_dim)
+            self.feature_indices = np.random.choice(
+                input_dim, self.feature_subset_size, replace=False
+            )
 
         # LSTM层
         self.lstm = nn.LSTM(

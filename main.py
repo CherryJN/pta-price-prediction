@@ -23,10 +23,9 @@ from src.models.lstm_forest import create_lstm_forest
 from src.training.trainer import Trainer, prepare_data
 from src.training.lag_metrics import evaluate_lag_metrics
 from src.training.backtest import build_lstm_forest_predictor, run_walk_forward_backtest
-from src.indicators.jmf_bands import calculate_jmf_bands, generate_jmf_signals
+from src.preprocessing.rf_feature_selection import build_next_day_target, select_rf_features
 from src.visualization.price_chart import (
     generate_double_bollinger_chart,
-    generate_jmf_trailing_chart,
     generate_signals,
     prepare_chart_signals,
 )
@@ -57,24 +56,56 @@ def main():
         return
 
     df = pd.read_csv(data_path, parse_dates=['date'], index_col='date')
-    df = calculate_jmf_bands(df)
     print(f'\n数据加载: {len(df)}条, {len(df.columns)}列')
     print(f'日期范围: {df.index.min()} ~ {df.index.max()}')
 
+    rf_config = config.get('feature_selection', {}).get('rf', {})
+
     # 选择特征列（排除日期、符号、市场状态和数据来源标记列）
-    exclude_cols = ['date', 'symbol', 'market_states', 'spot_source', 'jmf_position', 'jmf_signal']
+    exclude_cols = ['date', 'symbol', 'market_states', 'spot_source']
     feature_cols = [c for c in df.columns if c not in exclude_cols]
     input_dim = len(feature_cols)
 
     # 更新配置
     config['model']['input_dim'] = input_dim
 
+    selected_feature_cols = feature_cols
+    if rf_config.get('enabled', False):
+        print('\n[RF特征选择]')
+        train_end_date = pd.to_datetime(config['data']['train_end'])
+        train_df_for_rf = df.loc[:train_end_date].copy()
+        rf_target = build_next_day_target(
+            train_df_for_rf[config['data']['target_col']],
+            target_type=rf_config.get('target_type', 'return'),
+            direction_epsilon=config['model'].get('direction_epsilon', 0.001),
+        )
+        rf_result = select_rf_features(
+            df=train_df_for_rf,
+            feature_cols=feature_cols,
+            target=rf_target,
+            max_features=rf_config.get('max_features', config['model'].get('feature_subset_size', 25)),
+            min_features=rf_config.get('min_features', 20),
+            n_estimators=rf_config.get('n_estimators', 200),
+            random_state=rf_config.get('random_state', 42),
+            max_depth=rf_config.get('max_depth'),
+            cv_splits=rf_config.get('cv_splits', 3),
+            target_type=rf_config.get('target_type', 'return'),
+        )
+        selected_feature_cols = rf_result.selected_features
+        config['model']['feature_indices'] = list(range(len(selected_feature_cols)))
+        config['model']['feature_subset_size'] = len(selected_feature_cols)
+        config['model']['rf_feature_selection'] = dict(rf_config)
+        print(f'  RF选择特征数: {len(selected_feature_cols)} / {len(feature_cols)}')
+        print('  重要性Top10:')
+        for _, row in rf_result.importance_frame.head(10).iterrows():
+            print(f"    {row['feature']}: {row['importance']:.4f}")
+
     # 准备训练数据
     print('\n[准备训练数据]')
     train_loader, val_loader, test_loader, scaler_info = prepare_data(
         df,
         window_size=config['data']['window_size'],
-        feature_cols=feature_cols,
+        feature_cols=selected_feature_cols,
         target_col=config['data']['target_col'],
         train_end=config['data']['train_end'],
         val_end=config['data']['val_end']
@@ -142,22 +173,22 @@ def main():
     price_std = train_prices.std()
 
     # 价格类列
-    price_cols = [c for c in feature_cols if any(token in c.lower() for token in ['avg', 'open', 'high', 'low', 'close', 'settle'])]
+    price_cols = [c for c in selected_feature_cols if any(token in c.lower() for token in ['avg', 'open', 'high', 'low', 'close', 'settle'])]
 
     # 其他列的标准化参数
     col_stats = {}
-    for col in feature_cols:
+    for col in selected_feature_cols:
         col_data = train_df[col].values.astype(np.float32)
         col_stats[col] = {'mean': col_data.mean(), 'std': col_data.std() if col_data.std() > 0 else 1.0}
 
     # 取最后30天数据作为输入窗口
     window_size = config['data']['window_size']
-    window_data = df.iloc[-window_size:][feature_cols].values.astype(np.float32)
+    window_data = df.iloc[-window_size:][selected_feature_cols].values.astype(np.float32)
     current_price = df.iloc[-1][config['data']['target_col']]
 
     # 标准化
     normalized_window = np.zeros_like(window_data)
-    for idx, col in enumerate(feature_cols):
+    for idx, col in enumerate(selected_feature_cols):
         if col in price_cols:
             normalized_window[:, idx] = (window_data[:, idx] - price_mean) / price_std
         else:
@@ -232,18 +263,7 @@ def main():
 
     # 计算测试区间信号（返回带market_states的df）
     bollinger_signals, df_with_states = generate_signals(df, start_date=str(test_start)[:10])
-    jmf_signal_df = generate_jmf_signals(df_with_states)
-    jmf_signal_path = os.path.join(project_root, config['output']['prediction_path'], 'jmf_signals.csv')
-    jmf_signal_df.to_csv(jmf_signal_path, index=False)
     bollinger_chart_signals = prepare_chart_signals(bollinger_signals, pd.DataFrame(), include_bollinger=True)
-    jmf_chart_signals = prepare_chart_signals(bollinger_signals, jmf_signal_df, include_bollinger=False)
-    print(f'JMF淇″彿宸蹭繚瀛? {jmf_signal_path}')
-    if not jmf_signal_df.empty:
-        latest_jmf = jmf_signal_df.iloc[-1]
-        print(
-            f"  鏈€鏂癑MF淇″彿: {latest_jmf['date'].strftime('%Y-%m-%d')} "
-            f"{latest_jmf['type']} @ {latest_jmf['band_price']:.3f}"
-        )
 
     predictions_dict = {
         'dates': pred_df['date'].tolist(),
@@ -252,10 +272,6 @@ def main():
     }
 
     chart_path = os.path.join(project_root, config['output']['chart_path'])
-    jmf_chart_path = os.path.join(project_root, config['output'].get(
-        'jmf_chart_path',
-        'outputs/predictions/jmf_trailing_bands.png'
-    ))
     # 图表数据范围：到数据最后一天（不含未来预测的空白区域）
     data_end = df.index[-1]
     df_chart = df_with_states.loc[test_start:data_end]
@@ -265,14 +281,6 @@ def main():
         signals=bollinger_chart_signals,
         output_path=chart_path,
         future_date=test_end,  # 传入未来预测日期
-        show_jmf=False,
-    )
-    generate_jmf_trailing_chart(
-        df=df_chart,
-        predictions=predictions_dict,
-        signals=jmf_chart_signals,
-        output_path=jmf_chart_path,
-        future_date=test_end,
     )
 
     # 打印评估结果（只用有实际价格的数据）
@@ -319,7 +327,7 @@ def main():
         backtest_training_config.update(config['backtest'].get('training_overrides', {}))
 
         predictor = build_lstm_forest_predictor(
-            feature_cols=feature_cols,
+            feature_cols=selected_feature_cols,
             data_config=config['data'],
             model_config=config['model'],
             training_config=backtest_training_config,
