@@ -16,7 +16,7 @@ import numpy as np
 from datetime import datetime
 from typing import Dict, List, Tuple
 
-plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei']
+plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'Noto Sans CJK HK', 'Noto Sans CJK SC', 'Arial Unicode MS']
 plt.rcParams['axes.unicode_minus'] = False
 
 
@@ -36,6 +36,169 @@ def prepare_chart_signals(
     chart_signals['outer'] = chart_signals.get('outer', []) if include_bollinger else []
     chart_signals['inner'] = chart_signals.get('inner', []) if include_bollinger else []
     return chart_signals
+
+
+def generate_dashboard_bollinger_chart(df: pd.DataFrame,
+                                       signals: Dict,
+                                       output_path: str,
+                                       title: str = '\u0050\u0054\u0041\u671f\u8d27\u4ef7\u683c\u9884\u6d4b - \u53cc\u5e03\u6797\u5e26\u4ea4\u6613\u7cfb\u7edf'):
+    """Generate the single-panel Bollinger chart used by the dashboard.
+
+    This output intentionally excludes JMF overlays and prediction markers so
+    the live dashboard focuses only on the Bollinger buy/sell points.
+    """
+    x_dates = [str(d)[:10] for d in df.index]
+    x_idx = list(range(len(df)))
+
+    output_dir = os.path.dirname(output_path)
+    if output_dir:
+        os.makedirs(output_dir, exist_ok=True)
+
+    fig, ax1 = plt.subplots(1, 1, figsize=(20, 8))
+
+    if 'market_states' in df.columns:
+        for i, state in enumerate(df['market_states'].values):
+            ax1.axvspan(
+                i - 0.5,
+                i + 0.5,
+                ymin=0,
+                ymax=0.04,
+                alpha=0.6,
+                color='red' if state == 'trend' else 'green',
+            )
+
+    ax1.fill_between(
+        x_idx,
+        df['lower_1_8s'].values,
+        df['upper_1_8s'].values,
+        alpha=0.15,
+        color='gray',
+        label='\u5916\u5c42\u5e03\u6797\u5e26(1.8\u03c3)',
+    )
+    ax1.fill_between(
+        x_idx,
+        df['lower_1_2s'].values,
+        df['upper_1_2s'].values,
+        alpha=0.25,
+        color='lightblue',
+        label='\u5185\u5c42\u5e03\u6797\u5e26(1.2\u03c3)',
+    )
+    ax1.plot(x_idx, df['upper_1_8s'].values, 'g-', linewidth=2, label='\u5916\u5c42\u4e0a\u8f68(1.8\u03c3)')
+    ax1.plot(x_idx, df['lower_1_8s'].values, 'r-', linewidth=2, label='\u5916\u5c42\u4e0b\u8f68(1.8\u03c3)')
+    ax1.plot(x_idx, df['upper_1_2s'].values, 'g--', linewidth=1, alpha=0.7, label='\u5185\u5c42\u4e0a\u8f68(1.2\u03c3)')
+    ax1.plot(x_idx, df['lower_1_2s'].values, 'r--', linewidth=1, alpha=0.7, label='\u5185\u5c42\u4e0b\u8f68(1.2\u03c3)')
+    ax1.plot(x_idx, df['ma20'].values, color='orange', linewidth=2, label='\u4e2d\u8f68(MA20)')
+    ax1.plot(x_idx, df['avg'].values, 'b-', linewidth=2.5, label='\u771f\u5b9e\u65e5\u5747\u4ef7')
+
+    if signals and 'outer' in signals:
+        for sig in signals['outer']:
+            idx = sig['idx']
+            price = sig['price']
+            if sig['type'] == 'BUY':
+                ax1.scatter(idx, price, color='green', s=300, marker='^',
+                            zorder=10, edgecolors='black', linewidths=1.5)
+                ax1.annotate(
+                    f"\u5916\u5c42\u4e70\u5165\n{str(sig['date'])[:10]}",
+                    xy=(idx, price),
+                    xytext=(idx + 2, price + 350),
+                    fontsize=8,
+                    weight='bold',
+                    color='darkgreen',
+                    ha='left',
+                    va='bottom',
+                    arrowprops=dict(arrowstyle='->', color='green', lw=1.5),
+                    bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.85),
+                )
+            else:
+                ax1.scatter(idx, price, color='red', s=300, marker='v',
+                            zorder=10, edgecolors='black', linewidths=1.5)
+                ax1.annotate(
+                    f"\u5916\u5c42\u5356\u51fa\n{str(sig['date'])[:10]}",
+                    xy=(idx, price),
+                    xytext=(idx + 2, price - 350),
+                    fontsize=8,
+                    weight='bold',
+                    color='darkred',
+                    ha='left',
+                    va='top',
+                    arrowprops=dict(arrowstyle='->', color='red', lw=1.5),
+                    bbox=dict(boxstyle='round', facecolor='lightcoral', alpha=0.85),
+                )
+
+    if signals and 'inner' in signals:
+        for sig in signals['inner']:
+            idx = sig['idx']
+            price = sig['price']
+            if sig['type'] == 'BUY':
+                ax1.scatter(idx, price, color='limegreen', s=100, marker='o',
+                            zorder=8, edgecolors='green', linewidths=1, alpha=0.7)
+                ax1.annotate(
+                    '\u5185\u4e70',
+                    xy=(idx, price),
+                    xytext=(idx + 0.3, price + 150),
+                    fontsize=7,
+                    color='green',
+                    ha='left',
+                    va='bottom',
+                    bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.5),
+                )
+            else:
+                ax1.scatter(idx, price, color='tomato', s=100, marker='o',
+                            zorder=8, edgecolors='red', linewidths=1, alpha=0.7)
+                ax1.annotate(
+                    '\u5185\u5356',
+                    xy=(idx, price),
+                    xytext=(idx + 0.3, price - 150),
+                    fontsize=7,
+                    color='red',
+                    ha='left',
+                    va='top',
+                    bbox=dict(boxstyle='round', facecolor='lightcoral', alpha=0.5),
+                )
+
+    ax1.set_xlim(-0.5, len(df) + 0.5)
+    tick_positions = list(range(0, len(df), 7))
+    if len(df) and (len(df) - 1) not in tick_positions:
+        tick_positions.append(len(df) - 1)
+    ax1.set_xticks(tick_positions)
+    ax1.set_xticklabels([x_dates[i] for i in tick_positions], rotation=45, ha='right')
+    ax1.set_ylabel('\u4ef7\u683c (\u5143/\u5428)', fontsize=12)
+    ax1.set_title(title, fontsize=14, weight='bold')
+    ax1.grid(True, alpha=0.3, axis='y')
+    ax1.legend(loc='upper left', fontsize=8, bbox_to_anchor=(0, 1))
+
+    if signals:
+        outer_count = len(signals.get('outer', []))
+        inner_count = len(signals.get('inner', []))
+        stats = f"\u3010\u7edf\u8ba1\u3011\n\u5e03\u6797\u5916\u5c42:{outer_count}\u4e2a\n\u5e03\u6797\u5185\u5c42:{inner_count}\u4e2a"
+        ax1.text(
+            0.28,
+            0.97,
+            stats,
+            transform=ax1.transAxes,
+            fontsize=8,
+            va='top',
+            ha='left',
+            bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.9),
+        )
+
+    legend_text = "\u3010\u4fe1\u53f7\u56fe\u4f8b\u3011\n\u25b2/\u25bc \u5e03\u6797\u5916\u5c42\n\u25cf \u5e03\u6797\u5185\u5c42\n\u5e95\u90e8: \u7ea2=\u8d8b\u52bf / \u7eff=\u9707\u8361"
+    ax1.text(
+        0.52,
+        0.97,
+        legend_text,
+        transform=ax1.transAxes,
+        fontsize=8,
+        va='top',
+        ha='left',
+        bbox=dict(boxstyle='round', facecolor='lightyellow', alpha=0.9),
+    )
+
+    plt.tight_layout()
+    fig.savefig(output_path, dpi=200)
+    plt.close(fig)
+    print(f'Dashboard Bollinger chart saved: {output_path}')
+    return fig
 
 
 def generate_double_bollinger_chart(df: pd.DataFrame,

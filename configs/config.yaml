@@ -59,6 +59,7 @@ output:
   model_path: "outputs/models/best_model.pt"
   prediction_path: "outputs/predictions/"
   chart_path: "outputs/predictions/double_bollinger_bands.png"
+  dashboard_chart_path: "outputs/predictions/dashboard_bollinger_signal.png"
 
 backtest:
   enabled: false
