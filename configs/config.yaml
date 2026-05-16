@@ -60,6 +60,7 @@ output:
   prediction_path: "outputs/predictions/"
   chart_path: "outputs/predictions/double_bollinger_bands.png"
   dashboard_chart_path: "outputs/predictions/dashboard_bollinger_signal.png"
+  dashboard_metrics_path: "outputs/predictions/dashboard_bollinger_metrics.json"
 
 backtest:
   enabled: false

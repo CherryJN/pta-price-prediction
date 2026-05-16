@@ -1,6 +1,9 @@
 import pandas as pd
 
-from scripts.generate_dashboard_bollinger_chart import generate_dashboard_chart
+from scripts.generate_dashboard_bollinger_chart import (
+    calculate_bollinger_trade_metrics,
+    generate_dashboard_chart,
+)
 from scripts.refresh_dashboard_daily import build_refresh_commands, ensure_project_dirs
 from src.visualization.price_chart import (
     generate_dashboard_bollinger_chart,
@@ -133,3 +136,60 @@ def test_daily_refresh_creates_data_directories(tmp_path):
     assert (tmp_path / "data" / "raw").is_dir()
     assert (tmp_path / "data" / "processed").is_dir()
     assert (tmp_path / "outputs" / "predictions").is_dir()
+
+
+def test_calculate_bollinger_trade_metrics_closes_all_open_longs_on_sell():
+    signals = {
+        "outer": [
+            {"idx": 1, "date": pd.Timestamp("2026-04-01"), "type": "BUY", "price": 100.0},
+            {"idx": 2, "date": pd.Timestamp("2026-04-02"), "type": "BUY", "price": 120.0},
+            {"idx": 3, "date": pd.Timestamp("2026-04-03"), "type": "SELL", "price": 132.0},
+            {"idx": 4, "date": pd.Timestamp("2026-04-04"), "type": "BUY", "price": 150.0},
+        ],
+        "inner": [
+            {"idx": 5, "date": pd.Timestamp("2026-04-05"), "type": "SELL", "price": 165.0},
+        ],
+    }
+
+    metrics = calculate_bollinger_trade_metrics(signals)
+
+    assert metrics["longEntryCount"] == 3
+    assert metrics["shortSignalCount"] == 2
+    assert metrics["closedTradeCount"] == 3
+    assert metrics["openLongUnits"] == 0
+    assert metrics["totalReturn"] == 0.52
+    assert metrics["totalReturnPercent"] == 52.0
+
+
+def test_generate_dashboard_chart_writes_metrics_json(tmp_path):
+    dates = pd.date_range("2026-04-01", periods=35, freq="D")
+    avg = pd.Series([6100 + i * 6 for i in range(35)], index=dates)
+    df = pd.DataFrame(
+        {
+            "date": dates,
+            "avg": avg.values,
+            "ma20": avg.rolling(3, min_periods=1).mean().values,
+            "upper_1_8s": (avg + 120).values,
+            "lower_1_8s": (avg - 120).values,
+            "upper_1_2s": (avg + 80).values,
+            "lower_1_2s": (avg - 80).values,
+            "bw_change_3d": [0.0] * 35,
+            "pct_b_1_8s": [0.5] * 35,
+            "bw_1_8s": [4.0] * 35,
+            "ma20_slope_3d": [1.0] * 35,
+            "pct_b_1_2s": [0.5] * 35,
+        }
+    )
+    data_path = tmp_path / "full_dataset.csv"
+    output_path = tmp_path / "dashboard_bollinger_signal.png"
+    metrics_path = tmp_path / "dashboard_bollinger_metrics.json"
+    df.to_csv(data_path, index=False)
+
+    generate_dashboard_chart(
+        str(data_path),
+        str(output_path),
+        metrics_path=str(metrics_path),
+        start_date="2026-04-01",
+    )
+
+    assert metrics_path.exists()
