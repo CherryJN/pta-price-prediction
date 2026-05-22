@@ -263,7 +263,7 @@ def main():
 
     # 计算测试区间信号（返回带market_states的df）
     bollinger_signals, df_with_states = generate_signals(df, start_date=str(test_start)[:10])
-    bollinger_chart_signals = prepare_chart_signals(bollinger_signals, pd.DataFrame(), include_bollinger=True)
+    bollinger_chart_signals = prepare_chart_signals(bollinger_signals, include_bollinger=True)
 
     predictions_dict = {
         'dates': pred_df['date'].tolist(),

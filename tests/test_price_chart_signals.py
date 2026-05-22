@@ -17,47 +17,24 @@ def test_prepare_chart_signals_preserves_only_bollinger_points():
         "inner": [{"type": "SELL", "price": 110.0, "idx": 2}],
         "market_states": ["oscillation"],
     }
-    jmf_signal_df = pd.DataFrame(
-        [
-            {
-                "date": pd.Timestamp("2026-04-27"),
-                "idx": 3,
-                "type": "BUY",
-                "band_price": 6591.275,
-                "price": 6527.5,
-            }
-        ]
-    )
 
-    chart_signals = prepare_chart_signals(original_signals, jmf_signal_df)
+    chart_signals = prepare_chart_signals(original_signals)
 
     assert chart_signals["outer"] == original_signals["outer"]
     assert chart_signals["inner"] == original_signals["inner"]
     assert "jmf" not in chart_signals
 
 
-def test_prepare_chart_signals_can_disable_bollinger_payload_without_emitting_jmf():
+def test_prepare_chart_signals_can_disable_bollinger_payload():
     original_signals = {
         "outer": [{"type": "BUY", "price": 100.0, "idx": 1}],
         "inner": [{"type": "SELL", "price": 110.0, "idx": 2}],
     }
-    jmf_signal_df = pd.DataFrame(
-        [
-            {
-                "date": pd.Timestamp("2026-04-27"),
-                "idx": 3,
-                "type": "BUY",
-                "band_price": 6591.275,
-                "price": 6527.5,
-            }
-        ]
-    )
 
-    chart_signals = prepare_chart_signals(original_signals, jmf_signal_df, include_bollinger=False)
+    chart_signals = prepare_chart_signals(original_signals, include_bollinger=False)
 
     assert chart_signals["outer"] == []
     assert chart_signals["inner"] == []
-    assert "jmf" not in chart_signals
 
 
 def test_generate_dashboard_bollinger_chart_writes_single_panel_image(tmp_path):

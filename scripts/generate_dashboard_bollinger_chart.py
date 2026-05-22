@@ -116,7 +116,7 @@ def generate_dashboard_chart(
         chart_start = str(df.index[-window_rows])[:10]
 
     bollinger_signals, df_with_states = generate_signals(df, start_date=chart_start, end_date=end_date)
-    chart_signals = prepare_chart_signals(bollinger_signals, pd.DataFrame(), include_bollinger=True)
+    chart_signals = prepare_chart_signals(bollinger_signals, include_bollinger=True)
 
     chart_df = df_with_states
     if chart_start:

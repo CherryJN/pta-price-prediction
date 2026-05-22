@@ -1,7 +1,0 @@
-date,idx,type,band_price,price,reason
-2026-01-16,9,SELL,5012.1,5025.5,JMF trailing lower breakdown
-2026-01-22,13,BUY,5208.35,5232.0,JMF trailing upper breakout
-2026-02-02,20,SELL,5170.7,5198.5,JMF trailing lower breakdown
-2026-02-24,30,BUY,5368.6,5334.0,JMF trailing upper breakout
-2026-04-08,60,SELL,6285.275,6576.0,JMF trailing lower breakdown
-2026-04-27,73,BUY,6591.275,6527.5,JMF trailing upper breakout
