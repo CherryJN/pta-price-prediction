@@ -1,0 +1,10 @@
+{
+  "seed": 42,
+  "epochs_override": 15,
+  "device_override": "cuda",
+  "max_trials": 8,
+  "total_search_space": 512,
+  "selected_trials": 8,
+  "results_path": "outputs\\reports\\hyperparameter_search_small\\search_results.csv",
+  "best_config_path": "outputs\\reports\\hyperparameter_search_small\\best_config.yaml"
+}

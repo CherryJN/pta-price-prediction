@@ -1,0 +1,12 @@
+{
+  "seed": 42,
+  "epochs": 50,
+  "num_models": 20,
+  "device": "cuda",
+  "ridge_alpha": 1.0,
+  "lambda_derivative": 0.0,
+  "lambda_class": 0.3,
+  "lambda_direction": 0.05,
+  "prediction_path": "outputs\\reports\\residual_fusion_default\\residual_fusion_predictions.csv",
+  "metrics_path": "outputs\\reports\\residual_fusion_default\\residual_fusion_metrics.csv"
+}

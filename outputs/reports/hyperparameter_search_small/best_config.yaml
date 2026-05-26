@@ -1,0 +1,96 @@
+trial:
+  num_models: 5
+  hidden_size: 64
+  dropout: 0.1
+  lambda_price: 0.5
+  lambda_return: 30.0
+  lambda_class: 0.3
+  lambda_direction: 0.0
+  lr: 0.001
+  residual_fusion: true
+  ridge_alpha: 1.0
+config:
+  data:
+    window_size: 30
+    target_col: avg
+    train_end: '2024-12-31'
+    val_end: '2025-12-31'
+  model:
+    num_models: 5
+    hidden_size: 64
+    num_layers: 2
+    bidirectional: false
+    dropout: 0.1
+    feature_subset_size: 30
+    num_classes: 3
+    target_mode: delta
+    lambda_price: 0.5
+    lambda_return: 30.0
+    lambda_class: 0.3
+    lambda_derivative: 0.0
+    lambda_direction: 0.0
+    lambda_turning: 0.0
+    derivative_mode: return
+    direction_temperature: 0.002
+    direction_epsilon: 0.001
+  training:
+    epochs: 15
+    batch_size: 32
+    lr: 0.001
+    weight_decay: 0.0001
+    early_stop_patience: 10
+    device: cuda
+    adaptive_derivative:
+      enabled: false
+      window: 20
+      low_volatility_threshold: 80.0
+      high_volatility_threshold: 200.0
+      low_weight: 0.0
+      base_weight: 0.0
+      high_weight: 0.0
+  bollinger:
+    outer_sigma: 1.8
+    inner_sigma: 1.2
+    signal_interval: 3
+  feature_selection:
+    rf:
+      enabled: true
+      target_type: return
+      min_features: 20
+      max_features: 30
+      n_estimators: 300
+      random_state: 42
+      max_depth: null
+      cv_splits: 3
+  output:
+    model_path: outputs/models/best_model.pt
+    prediction_path: outputs/predictions/
+    chart_path: outputs/predictions/double_bollinger_bands.png
+    dashboard_chart_path: outputs/predictions/dashboard_bollinger_signal.png
+    dashboard_metrics_path: outputs/predictions/dashboard_bollinger_metrics.json
+  backtest:
+    enabled: false
+    train_window: 252
+    test_window: 20
+    step_size: 20
+    validation_size: 60
+    training_overrides:
+      epochs: 10
+      early_stop_patience: 3
+  residual_fusion:
+    ridge_alpha: 1.0
+metrics:
+  sample_count: 77
+  mean_actual_price: 5931.623376623376
+  mae: 76.13453733766234
+  rmse: 107.12053283915955
+  mape: 1.2292006561761724
+  median_absolute_error: 47.9697265625
+  max_absolute_error: 368.22412109375
+  mae_to_mean_price: 1.28353626829562
+  rmse_to_mean_price: 1.805922696665525
+  direction_accuracy: 0.6710526315789473
+  direction_accuracy_no_flat: 0.6710526315789473
+  correlation: 0.9888598880034896
+  best_phase_offset: 1.0
+  avg_time_offset: 0.46153846153846156
