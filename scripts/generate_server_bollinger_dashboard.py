@@ -131,6 +131,20 @@ def generate_outer_bollinger_signals(df: pd.DataFrame) -> list[dict]:
     return signals
 
 
+def keep_direction_changes_only(signals: list[dict]) -> list[dict]:
+    filtered: list[dict] = []
+    last_type: Optional[str] = None
+    for signal in sorted(signals, key=lambda item: (int(item.get("idx", 0)), str(item.get("date", "")))):
+        signal_type = signal.get("type")
+        if signal_type not in {"BUY", "SELL"}:
+            continue
+        if signal_type == last_type:
+            continue
+        filtered.append(signal)
+        last_type = signal_type
+    return filtered
+
+
 def calculate_average_trade_metrics(signals: list[dict]) -> dict:
     sorted_signals = sorted(signals, key=lambda signal: (int(signal.get("idx", 0)), str(signal.get("date", ""))))
     position_side: Optional[str] = None
@@ -303,7 +317,7 @@ def generate_dashboard_chart(
         df = df.loc[:end_date]
 
     df = add_market_states(df)
-    outer_signals = generate_outer_bollinger_signals(df)
+    outer_signals = keep_direction_changes_only(generate_outer_bollinger_signals(df))
     generate_server_dashboard_chart(df, outer_signals, output_path)
     if metrics_path:
         write_metrics(calculate_average_trade_metrics(outer_signals), metrics_path)

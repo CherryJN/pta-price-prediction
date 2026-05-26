@@ -1,0 +1,31 @@
+{
+  "seed": 42,
+  "epochs_override": null,
+  "device_override": "cuda",
+  "models": {
+    "GRU": {
+      "prediction_path": "outputs\\reports\\extra_benchmarks\\gru_predictions.csv",
+      "sample_count": 77,
+      "epochs": 50,
+      "device": "cuda"
+    },
+    "Transformer": {
+      "prediction_path": "outputs\\reports\\extra_benchmarks\\transformer_predictions.csv",
+      "sample_count": 77,
+      "epochs": 50,
+      "device": "cuda"
+    },
+    "GARCH": {
+      "prediction_path": "outputs\\reports\\extra_benchmarks\\garch_predictions.csv",
+      "sample_count": 77,
+      "epochs": null,
+      "device": null
+    },
+    "XGBoost": {
+      "prediction_path": "outputs\\reports\\extra_benchmarks\\xgboost_predictions.csv",
+      "sample_count": 77,
+      "epochs": null,
+      "device": null
+    }
+  }
+}

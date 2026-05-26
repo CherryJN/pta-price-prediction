@@ -50,9 +50,7 @@ class Trainer:
         self.config = config
         self.device = device
         self.adaptive_derivative = config.get("adaptive_derivative", {})
-        self.base_derivative_weight = float(
-            self.adaptive_derivative.get("base_weight", self.model.loss_fn.lambda_derivative)
-        )
+        self.base_derivative_weight = float(self.model.loss_fn.lambda_derivative)
         self.model.loss_fn.lambda_derivative = self.base_derivative_weight
         if "price_mean" in config and "price_std" in config:
             self.model.loss_fn.set_price_stats(config["price_mean"], config["price_std"])

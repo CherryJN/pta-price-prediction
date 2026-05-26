@@ -1,0 +1,53 @@
+{
+  "seed": 42,
+  "epochs_override": null,
+  "num_models_override": null,
+  "device_override": "cuda",
+  "variants": {
+    "full_lstm_forest": {
+      "prediction_path": "outputs\\reports\\real_ablation_full\\full_lstm_forest_predictions.csv",
+      "epochs": 50,
+      "num_models": 20,
+      "rf_enabled": true,
+      "lambda_derivative": 8.0,
+      "lambda_class": 0.3,
+      "lambda_direction": 0.05
+    },
+    "no_rf_selection": {
+      "prediction_path": "outputs\\reports\\real_ablation_full\\no_rf_selection_predictions.csv",
+      "epochs": 50,
+      "num_models": 20,
+      "rf_enabled": false,
+      "lambda_derivative": 8.0,
+      "lambda_class": 0.3,
+      "lambda_direction": 0.05
+    },
+    "no_derivative_loss": {
+      "prediction_path": "outputs\\reports\\real_ablation_full\\no_derivative_loss_predictions.csv",
+      "epochs": 50,
+      "num_models": 20,
+      "rf_enabled": true,
+      "lambda_derivative": 0.0,
+      "lambda_class": 0.3,
+      "lambda_direction": 0.05
+    },
+    "single_task": {
+      "prediction_path": "outputs\\reports\\real_ablation_full\\single_task_predictions.csv",
+      "epochs": 50,
+      "num_models": 20,
+      "rf_enabled": true,
+      "lambda_derivative": 8.0,
+      "lambda_class": 0.0,
+      "lambda_direction": 0.0
+    },
+    "single_lstm": {
+      "prediction_path": "outputs\\reports\\real_ablation_full\\single_lstm_predictions.csv",
+      "epochs": 50,
+      "num_models": 1,
+      "rf_enabled": true,
+      "lambda_derivative": 8.0,
+      "lambda_class": 0.3,
+      "lambda_direction": 0.05
+    }
+  }
+}

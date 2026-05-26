@@ -1,0 +1,40 @@
+{
+  "outer_signal_strategy": {
+    "cumulative_return": 0.3751171668898836,
+    "cumulative_return_percent": 37.51171668898836,
+    "annualized_return": 1.8362735934569252,
+    "annualized_return_percent": 183.62735934569253,
+    "max_drawdown": 0.11258087706685838,
+    "max_drawdown_percent": 11.258087706685838,
+    "sharpe": 3.784686806356301,
+    "win_rate": 0.6666666666666666,
+    "profit_loss_ratio": 63.247059751676034,
+    "trade_count": 6
+  },
+  "all_bollinger_signal_strategy": {
+    "cumulative_return": 0.3751171668898836,
+    "cumulative_return_percent": 37.51171668898836,
+    "annualized_return": 1.8362735934569252,
+    "annualized_return_percent": 183.62735934569253,
+    "max_drawdown": 0.11258087706685838,
+    "max_drawdown_percent": 11.258087706685838,
+    "sharpe": 3.784686806356301,
+    "win_rate": 0.6666666666666666,
+    "profit_loss_ratio": 63.247059751676034,
+    "trade_count": 6
+  },
+  "buy_and_hold": {
+    "cumulative_return": 0.32435041810132814,
+    "cumulative_return_percent": 32.435041810132816,
+    "annualized_return": 1.5077385760666724,
+    "annualized_return_percent": 150.77385760666724,
+    "max_drawdown": 0.11639226914817447,
+    "max_drawdown_percent": 11.639226914817446,
+    "sharpe": 2.9215739005763903,
+    "win_rate": 1.0,
+    "profit_loss_ratio": null,
+    "trade_count": 1
+  },
+  "outer_signal_count": 11,
+  "inner_signal_count": 14
+}

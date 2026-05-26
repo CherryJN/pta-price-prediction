@@ -35,9 +35,9 @@ training:
     window: 20
     low_volatility_threshold: 80.0
     high_volatility_threshold: 200.0
-    low_weight: 5.0
-    base_weight: 5.0
-    high_weight: 5.0
+    low_weight: 8.0
+    base_weight: 8.0
+    high_weight: 8.0
 
 bollinger:
   outer_sigma: 1.8
